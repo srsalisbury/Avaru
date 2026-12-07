@@ -517,7 +517,8 @@ class Viewer {
     this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     // The assembly overlay (drawAssembly): the off-screen drawing of the fading blocks, at each block's opacity,
-    // tone-mapped like the frame.
+    // tone-mapped like the frame. The drawing starts fully transparent, so glass with nothing behind it in the
+    // drawing keeps its own transparency (its alpha), and the real scene shows through it.
     this.opacityMaterial = new THREE.ShaderMaterial({
       uniforms: { uOpacity: { value: 1 } }, side: THREE.DoubleSide,
       vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -526,9 +527,10 @@ class Viewer {
     this.assemblyUniforms = { tColour: { value: null }, tAlpha: { value: null } };
     this.assemblyScene = quad(`uniform sampler2D tColour, tAlpha; varying vec2 vUv;
       void main() {
-        float a = texture2D(tAlpha, vUv).r;
+        vec4 c = texture2D(tColour, vUv);
+        float a = texture2D(tAlpha, vUv).r * c.a;
         if (a <= 0.) discard;
-        gl_FragColor = vec4(texture2D(tColour, vUv).rgb, a);
+        gl_FragColor = vec4(c.rgb / max(c.a, 1e-4), a);   // glass over nothing is stored pre-multiplied: undo that
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`, this.assemblyUniforms, true);
