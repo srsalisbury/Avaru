@@ -21,7 +21,7 @@ const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Colo
 // (tail first), random extra delay, each block's length. Then the hull (armor and decorative blocks) sketches in
 // over them, then colours in from tail to nose ([start, length]).
 const KINDS = [/cockpit/i, /batter/i, /gyro/i, /thruster/i];
-const ASSEMBLE = [0.2, 0.85, 0.3, 0.1, 0.7], HULL_LINES = [4.0, 1.8], HULL_COLOUR = [5.5, 1.6];
+const ASSEMBLE = [0.2, 0.85, 0.3, 0.1, 0.6], HULL_LINES = [4.0, 1.8], HULL_COLOUR = [5.5, 1.6];
 const REVEAL_END = HULL_COLOUR[0] + HULL_COLOUR[1];
 // For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
 // line drawing.
@@ -645,11 +645,12 @@ class Viewer {
       for (const m of this.hullMaterials) { m.clippingPlanes = on ? [this.hullPlane] : null; m.needsUpdate = true; }
     }
     const clamp = THREE.MathUtils.clamp;
-    // Slide: eases to a stop 12% short of home, hangs there for a blink (about 0.02 s), then is pulled in hard,
-    // accelerating, over the last 18% (about an eighth of a second).
-    const slide = p => p < 0.79 ? 0.87 * (1 - Math.pow(1 - p / 0.79, 3))
-      : p < 0.82 ? 0.87 + 0.01 * (p - 0.79) / 0.03
-      : 0.88 + 0.12 * Math.pow((p - 0.82) / 0.18, 3);
+    // Slide (0.6 s in all): glides in and slows to 12% short of home with only a short slow-down (a gentle
+    // ease-out, not a long creeping tail), a blink of a pause, then is pulled in hard, accelerating, over the last
+    // eighth of a second.
+    const slide = p => p < 0.75 ? 0.88 * (1 - Math.pow(1 - p / 0.75, 1.6))
+      : p < 0.79 ? 0.88
+      : 0.88 + 0.12 * Math.pow((p - 0.79) / 0.21, 3);
     for (const b of this.assembly) {
       const p = on ? clamp((time - b.start) / ASSEMBLE[4], 0, 1) : 1;
       if (p === b.p && !all) continue;
