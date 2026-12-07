@@ -367,13 +367,17 @@ class Viewer {
       const toParent = b.parent.matrixWorld.clone().invert(), at = b.getWorldPosition(new THREE.Vector3());
       const offset = at.clone().addScaledVector(dir, this.radius * 0.1).applyMatrix4(toParent).sub(at.clone().applyMatrix4(toParent));
       const block = { node: b, base: b.position.clone(), offset, start, meshes, masks: [], fade: 0, p: -1 };
+      // See-through and cut-out parts (cockpit glass is cut out with an alpha test, decals too) get no mask: a
+      // mask would hide everything behind the whole pane, and the solid surfaces behind a decal have their own.
+      const seeThrough = o => materialsOf(o).every(m => m.transparent || m.opacity < 1 || m.transmission > 0 || m.alphaTest > 0);
       for (const o of meshes) {
+        o.onBeforeRender = (r, s, c, g, m) => { if (m === this.opacityMaterial) { m.uniforms.uOpacity.value = block.fade; m.uniformsNeedUpdate = true; } };
+        if (seeThrough(o)) continue;
         const mask = new THREE.Mesh(o.geometry, depthOnly);
         mask.layers.set(1);
         o.add(mask);
         block.masks.push(mask);
         // The opacity image (drawAssembly): this block's opacity, or 0 where a placed block is in front.
-        o.onBeforeRender = (r, s, c, g, m) => { if (m === this.opacityMaterial) { m.uniforms.uOpacity.value = block.fade; m.uniformsNeedUpdate = true; } };
         mask.onBeforeRender = (r, s, c, g, m) => { if (m === this.opacityMaterial) { m.uniforms.uOpacity.value = 0; m.uniformsNeedUpdate = true; } };
       }
       list.push(block);
