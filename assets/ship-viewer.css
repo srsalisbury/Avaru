@@ -1,14 +1,8 @@
-/* Avaru ship viewer (assets/ship-viewer.js). */
-.sv{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid #262948;border-radius:4px;background-color:#0C0D1D;background-image:linear-gradient(rgba(135,187,228,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(135,187,228,.05) 1px,transparent 1px);background-size:24px 24px;background-position:center}
+/* Avaru ship viewer (assets/ship-viewer.js), as used by hangar.html: the viewer fills the space it is given. */
+.sv{position:relative;overflow:hidden;background-color:#0C0D1D;background-image:linear-gradient(rgba(135,187,228,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(135,187,228,.05) 1px,transparent 1px);background-size:24px 24px;background-position:center}
 .sv-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab;outline:none}
 .sv-canvas:active{cursor:grabbing}
-.sv-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;filter:saturate(.7)}
-.sv-load,.sv-tap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#ECEDF7;background:rgba(12,13,29,.72);border:1px solid #7A7EA6;border-radius:2px;padding:14px 22px;cursor:pointer;transition:border-color .3s ease,transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s ease;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sv-load:hover,.sv-tap:hover{border-color:#51FFC9;transform:translate(-50%,-50%) scale(1.04);box-shadow:-8px 0 24px rgba(81,255,201,.22),8px 0 24px rgba(188,119,255,.22)}
-.sv-load:disabled{cursor:progress;border-color:#3A3D63;transform:translate(-50%,-50%);box-shadow:none;color:#B8BBD6}
-.sv-tap{top:auto;bottom:18px;transform:translateX(-50%)}
-.sv-tap:hover{transform:translateX(-50%) scale(1.04)}
-.sv-failed .sv-load{border-color:#FF8A8A}
+/* The "Loading Hangar" bar, filled by bytes downloaded (--sv-progress, 0 to 1). */
 .sv-progress{--sv-progress:0;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,72%);display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 16px;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#ECEDF7;transition:opacity .5s ease}
 .sv-progress-value{color:#51FFC9;font-variant-numeric:tabular-nums;letter-spacing:.08em}
 .sv-progress-track{grid-column:1/-1;grid-row:2;position:relative;height:3px;background:#262948;border-radius:2px;overflow:hidden}
@@ -16,25 +10,16 @@
 .sv-progress-done{opacity:0}
 .sv-failed .sv-progress-label{color:#FF8A8A}
 .sv-failed .sv-progress-value{display:none}
-.sv-page{aspect-ratio:auto;border:0;border-radius:0}
 .sv-nogl::after{content:"3D view needs WebGL";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8B8FB5}
-.sv-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;opacity:.75;transition:opacity .3s ease}
-.sv:hover .sv-tools,.sv-tools:focus-within,.sv-full .sv-tools{opacity:1}
-.sv-tool{display:grid;place-items:center;width:38px;height:38px;padding:0;color:#B8BBD6;background:rgba(12,13,29,.7);border:1px solid #3A3D63;border-radius:2px;cursor:pointer;transition:color .2s ease,border-color .2s ease;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sv-tool:hover,.sv-tool:focus-visible{color:#51FFC9;border-color:#51FFC9;outline:none}
-.sv-tool[aria-pressed="true"]{color:#14152A;background:linear-gradient(100deg,#51FFC9,#BC77FF);border-color:transparent}
-/* The wireframe switch: icon, label and an on/off switch. */
-.sv-tool-lines,.sv-tool-lines[aria-pressed]{display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 14px;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#ECEDF7;background:rgba(12,13,29,.8);border-color:#7A7EA6}
-.sv-tool-lines:hover,.sv-tool-lines:focus-visible{color:#ECEDF7;border-color:#51FFC9;box-shadow:-6px 0 18px rgba(81,255,201,.18),6px 0 18px rgba(188,119,255,.18)}
-.sv-tool-lines svg{color:#51FFC9}
+/* The wireframe switch, bottom right: icon, label and an on/off switch. */
+.sv-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.sv-wire{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#ECEDF7;background:rgba(12,13,29,.8);border:1px solid #7A7EA6;border-radius:2px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:border-color .2s ease,box-shadow .25s ease}
+.sv-wire:hover,.sv-wire:focus-visible{border-color:#51FFC9;outline:none;box-shadow:-6px 0 18px rgba(81,255,201,.18),6px 0 18px rgba(188,119,255,.18)}
+.sv-wire svg{color:#51FFC9}
+.sv-wire[aria-pressed="true"]{border-color:#51FFC9}
 .sv-switch{position:relative;width:30px;height:16px;margin-left:2px;border-radius:8px;background:#262948;box-shadow:inset 0 0 0 1px #3A3D63;transition:background .25s ease}
 .sv-switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#8B8FB5;transition:transform .25s cubic-bezier(.2,.7,.2,1),background .25s ease}
-.sv-tool-lines[aria-pressed="true"]{border-color:#51FFC9}
-.sv-tool-lines[aria-pressed="true"] .sv-switch{background:linear-gradient(90deg,#51FFC9,#BC77FF);box-shadow:none}
-.sv-tool-lines[aria-pressed="true"] .sv-switch::after{transform:translateX(14px);background:#14152A}
-.sv-full{position:fixed;inset:0;z-index:100;aspect-ratio:auto;border:0;border-radius:0}
-.sv-full .sv-tap{display:none}
-.sv-full .sv-tools{top:16px;bottom:auto;right:16px}
-html.sv-locked{overflow:hidden}
-@media (max-width:720px){.sv-tools{right:8px;bottom:8px}.sv-tool{width:44px;height:44px}}
-@media (prefers-reduced-motion:reduce){.sv-load,.sv-tap,.sv-tool,.sv-progress,.sv-progress-fill,.sv-switch,.sv-switch::after{transition:none}}
+.sv-wire[aria-pressed="true"] .sv-switch{background:linear-gradient(90deg,#51FFC9,#BC77FF);box-shadow:none}
+.sv-wire[aria-pressed="true"] .sv-switch::after{transform:translateX(14px);background:#14152A}
+@media (max-width:720px){.sv-tools{right:8px;bottom:8px}}
+@media (prefers-reduced-motion:reduce){.sv-wire,.sv-progress,.sv-progress-fill,.sv-switch,.sv-switch::after{transition:none}}

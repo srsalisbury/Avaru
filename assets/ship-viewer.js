@@ -4,12 +4,11 @@
 // armor blocks). On load the functional blocks assemble (fade in, slide and snap into place), then the hull is
 // sketched over them and coloured in.
 //
-// Markup:
-//   <div class="sv sv-page" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka"></div>
+// Used by hangar.html, where the viewer fills the page under the header. Markup:
+//   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb"
+//        data-light-bytes="5740784" data-name="Eka"></div>
 // data-model is the full-detail model; data-light (optional) is the lighter one phones get, where a full set of
-// textures may not fit in memory. With a <button class="sv-load"> inside, nothing loads until it is pressed.
-// sv-page: the viewer is the whole page (the hangar), so touch turns the ship straight away and there is no full
-// screen button; otherwise it sits in a page and phones tap to open it full screen.
+// textures may not fit in memory; data-light-bytes is its size, for the loading bar if the server compresses it.
 // import { mountAll } from './ship-viewer.js'; mountAll();
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -34,25 +33,13 @@ const FREEZE = parseFloat(QUERY.get('svfreeze')), LINES = QUERY.has('svlines');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const phone = () => coarse() && Math.min(screen.width, screen.height) < 820;
-const ICONS = {
-  lines: '<path d="M3 13l4-9 4 6 4-7" /><path d="M3 15h12" />',
-  full: '<path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" />',
-  close: '<path d="M4 4l10 10M14 4L4 14" />',
-};
-const icon = name => `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+const WIRE_ICON = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l4-9 4 6 4-7" /><path d="M3 15h12" /></svg>';
 
 export function mountAll(root = document) {
   root.querySelectorAll('.sv[data-model]').forEach(el => {
-    if (el.svMounted) return;
-    el.svMounted = true;
-    const button = el.querySelector('.sv-load');
-    if (!hasWebGL()) {
-      el.classList.add('sv-nogl');
-      if (button) button.hidden = true;
-      return;
-    }
-    const start = () => { if (!el.svViewer) el.svViewer = new Viewer(el); };
-    button ? button.addEventListener('click', start, { once: true }) : start();
+    if (el.svViewer) return;
+    if (hasWebGL()) el.svViewer = new Viewer(el);
+    else el.classList.add('sv-nogl');
   });
 }
 
@@ -66,10 +53,7 @@ class Viewer {
   constructor(el) {
     this.el = el;
     this.name = el.dataset.name || 'Ship';
-    el.classList.add('sv-loading');
     el.setAttribute('aria-busy', 'true');
-    this.page = el.classList.contains('sv-page');
-    el.querySelector('.sv-load')?.remove();
     // The loading bar, filled by bytes received.
     this.status = document.createElement('div');
     this.status.className = 'sv-progress';
@@ -187,7 +171,7 @@ class Viewer {
     } catch (err) {
       console.error(err);
       blobs.forEach(b => URL.revokeObjectURL(b));
-      this.el.classList.remove('sv-loading');
+      this.el.removeAttribute('aria-busy');
       this.el.classList.add('sv-failed');
       this.status.querySelector('.sv-progress-label').textContent = 'Could not load the hangar';
     }
@@ -285,7 +269,7 @@ class Viewer {
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('pointermove', e => {
-      if (!this.pointers.has(e.pointerId) || !this.controls.enabled) return;
+      if (!this.pointers.has(e.pointerId)) return;
       touched();
       if (this.pointers.size === 1) this.spin = 0;   // one pointer turns the ship; two pinch to zoom
     });
@@ -302,24 +286,15 @@ class Viewer {
       this.status.classList.add('sv-progress-done');
       setTimeout(() => this.status.remove(), 600);
       this.el.append(this.toolbar());
-      this.el.classList.remove('sv-loading');
-      this.el.classList.add('sv-ready');
       this.el.removeAttribute('aria-busy');
-      if (coarse() && !this.page) {
-        this.controls.enabled = false;
-        const hint = document.createElement('button');
-        hint.type = 'button'; hint.className = 'sv-tap'; hint.textContent = 'Tap to explore';
-        hint.addEventListener('click', () => this.expand(true));
-        this.el.append(hint);
-      }
-      if (LINES) this.el.querySelector('.sv-tool-lines').click();
+      if (LINES) this.wireSwitch.click();
       this.time = 0;
       this.clock.start();
       this.renderer.setAnimationLoop(() => this.frame());
     };
     // Compile every shader before the canvas shows, for both the finished ship and the reveal, and run the
     // assembly and line passes once: nothing compiles mid-reveal, and the reveal's clock starts with the first
-    // frame on screen, so none of it plays behind the button.
+    // frame on screen, so none of it plays behind the loading bar.
     this.scene.traverse(o => { if (o.isLight) o.layers.enable(1); });   // fading blocks are lit too
     const compile = () => this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera).catch(() => {}) : Promise.resolve();
     const start = calm() || FREEZE >= 1 ? null : 0;
@@ -957,44 +932,21 @@ class Viewer {
     if (this.homeView) this.homeView.radius = this.homeDistance();   // the view glides to the new framing
   }
 
+  // The wireframe switch, bottom right: labelled, with an on/off switch, so it reads as a view to turn on and off.
   toolbar() {
     const bar = document.createElement('div');
     bar.className = 'sv-tools';
-    const add = (name, label, act, pressed) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sv-tool sv-tool-' + name; b.innerHTML = icon(name);
-      b.setAttribute('aria-label', label); b.title = label;
-      if (pressed !== undefined) b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', () => act(b));
-      bar.append(b);
-      return b;
-    };
-    // The wireframe switch: labelled, with an on/off switch, so it reads as a view to turn on and off.
-    const lines = add('lines', 'Wireframe view', b => {
+    const b = this.wireSwitch = document.createElement('button');
+    b.type = 'button'; b.className = 'sv-wire';
+    b.setAttribute('aria-label', 'Wireframe view'); b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `${WIRE_ICON}<span>Wireframe</span><span class="sv-switch" aria-hidden="true"></span>`;
+    b.addEventListener('click', () => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
       if (this.revealing) this.setReveal(null);   // skip the rest of the reveal
       for (const o of this.meshes) o.visible = !this.lineMode;
-    }, false);
-    lines.removeAttribute('title');
-    lines.insertAdjacentHTML('beforeend', '<span class="sv-tool-text">Wireframe</span><span class="sv-switch" aria-hidden="true"></span>');
-    if (!this.page) this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
+    });
+    bar.append(b);
     return bar;
-  }
-
-  // Full screen as an overlay on the page (works the same on phones, where the Fullscreen API is patchy).
-  expand(on) {
-    this.el.classList.toggle('sv-full', on);
-    document.documentElement.classList.toggle('sv-locked', on);
-    this.fullButton.innerHTML = icon(on ? 'close' : 'full');
-    this.fullButton.setAttribute('aria-label', on ? 'Close full screen' : 'Full screen');
-    this.fullButton.title = this.fullButton.getAttribute('aria-label');
-    if (coarse()) this.controls.enabled = on;
-    if (on) {
-      this.onKey = e => { if (e.key === 'Escape') this.expand(false); };
-      addEventListener('keydown', this.onKey);
-      this.fullButton.focus();
-    } else if (this.onKey) removeEventListener('keydown', this.onKey);
-    requestAnimationFrame(() => this.resize());
   }
 }
