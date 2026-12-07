@@ -16,10 +16,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
-// The reveal, in seconds. First the functional blocks assemble: each fades in and slides into place, tail first
-// (ASSEMBLE: first start, spread of starts along the ship, random extra delay, each block's length). Then the
-// hull (armor and decorative blocks) sketches in over them, then colours in from tail to nose ([start, length]).
-const ASSEMBLE = [0.2, 1.1, 0.25, 0.7], HULL_LINES = [2.0, 1.8], HULL_COLOUR = [3.5, 1.6];
+// The reveal, in seconds. First the functional blocks assemble, one kind at a time in the order of KINDS: each
+// block fades in and slides into place. ASSEMBLE: first start, time between kinds, spread of starts along the ship
+// (tail first), random extra delay, each block's length. Then the hull (armor and decorative blocks) sketches in
+// over them, then colours in from tail to nose ([start, length]).
+const KINDS = [/cockpit/i, /batter/i, /gyro/i, /thruster/i];
+const ASSEMBLE = [0.2, 0.6, 0.3, 0.1, 0.6], HULL_LINES = [2.8, 1.8], HULL_COLOUR = [4.3, 1.6];
 const REVEAL_END = HULL_COLOUR[0] + HULL_COLOUR[1];
 // For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
 // line drawing.
@@ -243,22 +245,24 @@ class Viewer {
       this.clock.start();
       this.renderer.setAnimationLoop(() => this.frame());
     };
-    // Compile every shader before the canvas shows, for both the finished ship and the reveal (blocks fading in
-    // use see-through versions of their materials), and run the line passes once: nothing compiles mid-reveal,
-    // and the reveal's clock starts with the first frame on screen, so none of it plays behind the button.
+    // Compile every shader before the canvas shows, for both the finished ship and the reveal, and run the
+    // assembly and line passes once: nothing compiles mid-reveal, and the reveal's clock starts with the first
+    // frame on screen, so none of it plays behind the button.
+    this.scene.traverse(o => { if (o.isLight) o.layers.enable(1); });   // fading blocks are lit too
     const compile = () => this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera).catch(() => {}) : Promise.resolve();
     const start = calm() || FREEZE >= 1 ? null : 0;
     this.setReveal(null);
     compile()
-      .then(() => { this.setReveal(start, true); return compile(); })
-      .then(() => { this.setReveal(start); this.drawEdges(); show(); });
+      .then(() => { this.setReveal(start, true); this.drawAssembly(); this.drawEdges(); this.setReveal(start); show(); });
   }
 
-  // The functional blocks' assembly: each block fades in and slides in from a little outside the ship (out from
-  // the middle and up), eases to a stop just short of its place, then is pulled the last bit in quickly, like a
-  // magnet. Tail first, with some randomness; a subpart (propeller, gyroscope ring) moves with the block it sits
-  // in. Each block gets its own copies of its materials, so it can fade on its own, and an invisible depth mask
-  // drawn just before it, so only its outer surface fades in rather than its insides showing through.
+  // The functional blocks' assembly: cockpit, then batteries, gyroscopes and thrusters (KINDS). Each block fades
+  // in and slides in from a little outside the ship (out from the middle and up), eases to a stop just short of
+  // its place, then is pulled the last bit in quickly, like a magnet. Within a kind, tail first with some
+  // randomness; a subpart (propeller, gyroscope ring) moves with the block it sits in.
+  // A block fades as one piece, windows and insides and all: while fading it is drawn on its own, solid, off
+  // screen (layer 1), and laid over the frame at its opacity (drawAssembly). Placed blocks are in that drawing
+  // as invisible depth masks, so they still hide what is behind them.
   assemblyPlan(size) {
     const centre = new THREE.Vector3(0, size.y * 0.45, 0);
     const nodes = new Map();
@@ -273,8 +277,7 @@ class Viewer {
     const mains = [...nodes.keys()].filter(b => !subpart(b));
     const random = v => { const x = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453; return x - Math.floor(x); };
     const plans = new Map(), list = [];
-    // In the see-through pass, after the floor and its shadow (so they still show behind the block).
-    const mask_ = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+    const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
     for (const [b, meshes] of nodes) {
       let lead = b;
       if (subpart(b)) {
@@ -285,26 +288,24 @@ class Viewer {
         const c = boxes.get(lead).getCenter(new THREE.Vector3());
         const along = THREE.MathUtils.clamp((c.z - this.span[0]) / (this.span[1] - this.span[0]), 0, 1);
         const dir = c.clone().sub(centre).setY(0).normalize().setY(0.6).normalize();
-        plans.set(lead, { start: ASSEMBLE[0] + ASSEMBLE[1] * along + ASSEMBLE[2] * random(c), dir });
+        const kind = Math.max(0, KINDS.findIndex(r => r.test(lead.name || '')));
+        plans.set(lead, { start: ASSEMBLE[0] + ASSEMBLE[1] * kind + ASSEMBLE[2] * along + ASSEMBLE[3] * random(c), dir });
       }
       const { start, dir } = plans.get(lead);
       // The slide, in the block's parent's space.
       const toParent = b.parent.matrixWorld.clone().invert(), at = b.getWorldPosition(new THREE.Vector3());
       const offset = at.clone().addScaledVector(dir, this.radius * 0.1).applyMatrix4(toParent).sub(at.clone().applyMatrix4(toParent));
-      const copies = new Map(), mats = [];
-      const swap = m => {
-        if (!copies.has(m)) { const c = m.clone(); copies.set(m, c); mats.push({ m: c, opacity: m.opacity, transparent: m.transparent }); }
-        return copies.get(m);
-      };
-      const masks = [];
+      const block = { node: b, base: b.position.clone(), offset, start, meshes, masks: [], fade: 0, p: -1 };
       for (const o of meshes) {
-        o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
-        const mask = new THREE.Mesh(o.geometry, mask_);
-        mask.renderOrder = 1;   // after the floor and the solid ship, so whatever is behind still shows through
+        const mask = new THREE.Mesh(o.geometry, depthOnly);
+        mask.layers.set(1);
         o.add(mask);
-        masks.push(mask);
+        block.masks.push(mask);
+        // The opacity image (drawAssembly): this block's opacity, or 0 where a placed block is in front.
+        o.onBeforeRender = (r, s, c, g, m) => { if (m === this.opacityMaterial) { m.uniforms.uOpacity.value = block.fade; m.uniformsNeedUpdate = true; } };
+        mask.onBeforeRender = (r, s, c, g, m) => { if (m === this.opacityMaterial) { m.uniforms.uOpacity.value = 0; m.uniformsNeedUpdate = true; } };
       }
-      list.push({ node: b, base: b.position.clone(), offset, start, mats, masks, p: -1 });
+      list.push(block);
     }
     return list;
   }
@@ -514,6 +515,23 @@ class Viewer {
         gl_FragColor = c;
       }`, this.inkUniforms, true);
     this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    // The assembly overlay (drawAssembly): the off-screen drawing of the fading blocks, at each block's opacity,
+    // tone-mapped like the frame.
+    this.opacityMaterial = new THREE.ShaderMaterial({
+      uniforms: { uOpacity: { value: 1 } }, side: THREE.DoubleSide,
+      vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform float uOpacity; void main() { gl_FragColor = vec4(uOpacity, 0., 0., 1.); }',
+    });
+    this.assemblyUniforms = { tColour: { value: null }, tAlpha: { value: null } };
+    this.assemblyScene = quad(`uniform sampler2D tColour, tAlpha; varying vec2 vUv;
+      void main() {
+        float a = texture2D(tAlpha, vUv).r;
+        if (a <= 0.) discard;
+        gl_FragColor = vec4(texture2D(tColour, vUv).rgb, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`, this.assemblyUniforms, true);
   }
 
   // Off-screen images at the canvas's own resolution (remade when it changes size).
@@ -523,7 +541,10 @@ class Viewer {
     if (this.targets) for (const t of Object.values(this.targets)) { t.depthTexture?.dispose(); t.dispose(); }
     const opts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
     const target = depth => new THREE.WebGLRenderTarget(size.x, size.y, depth ? { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y) } : opts);
-    this.targets = { idF: target(true), nF: target(false), idA: target(true), nA: target(false), ink: target(false) };
+    this.targets = { idF: target(true), nF: target(false), idA: target(true), nA: target(false), ink: target(false),
+      blockColour: new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, type: THREE.HalfFloatType }), blockAlpha: target(false) };
+    this.assemblyUniforms.tColour.value = this.targets.blockColour.texture;
+    this.assemblyUniforms.tAlpha.value = this.targets.blockAlpha.texture;
     const u = this.edgeUniforms, t = this.targets;
     u.tIdF.value = t.idF.texture; u.tDF.value = t.idF.depthTexture; u.tNF.value = t.nF.texture;
     u.tIdA.value = t.idA.texture; u.tDA.value = t.idA.depthTexture; u.tNA.value = t.nA.texture;
@@ -627,19 +648,17 @@ class Viewer {
     // Slide: eases to a stop 6% short of home, then is pulled in, speeding up, over the last fifth.
     const slide = p => p < 0.78 ? 0.94 * (1 - Math.pow(1 - p / 0.78, 3)) : 0.94 + 0.06 * Math.pow((p - 0.78) / 0.22, 2);
     for (const b of this.assembly) {
-      const p = on ? clamp((time - b.start) / ASSEMBLE[3], 0, 1) : 1;
+      const p = on ? clamp((time - b.start) / ASSEMBLE[4], 0, 1) : 1;
       if (p === b.p && !all) continue;
-      b.p = p;
+      b.p = all ? NaN : p;   // after the all-blocks state, the next call redoes every block
       b.node.position.copy(b.base).addScaledVector(b.offset, 1 - slide(p));
       b.node.visible = all || p > 0;
-      const fading = p < 1, fade = clamp(p / 0.5, 0, 1);
-      for (const mask of b.masks) { mask.visible = fading; mask.parent.renderOrder = fading ? 2 : 0; }   // block right after its mask
-      for (const s of b.mats) {
-        const transparent = fading || s.transparent;
-        if (s.m.transparent !== transparent) { s.m.transparent = transparent; s.m.needsUpdate = true; }
-        s.m.opacity = s.opacity * (fading ? fade * fade * (3 - 2 * fade) : 1);
-      }
+      const fading = all || p < 1, fade = clamp(p / 0.5, 0, 1);
+      b.fade = fade * fade * (3 - 2 * fade);
+      for (const o of b.meshes) o.layers.set(fading ? 1 : 0);   // fading: drawn off screen, not in the frame
+      for (const mask of b.masks) mask.visible = !fading;
     }
+    this.assembling = all || this.assembly.some(b => b.p > 0 && b.p < 1);
     if (!on) return;
     const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     const k = ([start, length]) => clamp((time - start) / length, 0, 1);
@@ -663,7 +682,29 @@ class Viewer {
     this.controls.autoRotateSpeed = ORBIT * this.spin * this.spin * (3 - 2 * this.spin);   // eased up to speed
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    if (this.assembling) this.drawAssembly();
     if (this.revealing || this.lineMode) this.drawEdges();
+  }
+
+  // Blocks fading in: drawn solid off screen (with the placed blocks as depth masks), then laid over the frame,
+  // each at its own opacity, so a block fades as one piece.
+  drawAssembly() {
+    this.edgeTargets();
+    const r = this.renderer, t = this.targets;
+    this.camera.layers.set(1);
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(t.blockColour);
+    r.render(this.scene, this.camera);
+    this.scene.overrideMaterial = this.opacityMaterial;
+    r.setRenderTarget(t.blockAlpha);
+    r.render(this.scene, this.camera);
+    this.scene.overrideMaterial = null;
+    r.setRenderTarget(null);
+    r.setClearColor(NAVY, 1);
+    this.camera.layers.set(0);
+    r.autoClear = false;
+    r.render(this.assemblyScene, this.quadCamera);
+    r.autoClear = true;
   }
 
   resize() {
