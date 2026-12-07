@@ -23,6 +23,8 @@ const STAGES = [[0.2, 1.8], [1.7, 1.5], [3.0, 1.8], [4.5, 1.6]];
 const QUERY = new URLSearchParams(location.search);
 // Block types drawn and coloured first; every other block reveals with the armor.
 const FUNCTIONAL = /thruster|gyro|batter|cockpit/i;
+// Orbit speed (OrbitControls units), and seconds untouched before the view drifts back home.
+const ORBIT = 0.5, SETTLE = 2.5;
 const FREEZE = parseFloat(QUERY.get('svfreeze')), LINES = QUERY.has('svlines');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
@@ -193,10 +195,25 @@ class Viewer {
     Object.assign(this.controls, {
       enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.7,
       minDistance: this.radius * 1.3, maxDistance: this.radius * 4.5, maxPolarAngle: Math.PI * 0.49,
-      autoRotate: !calm(), autoRotateSpeed: 0.5,
+      autoRotate: !calm(), autoRotateSpeed: ORBIT,
     });
     this.controls.target.set(0, size.y * 0.45, 0);
-    this.controls.addEventListener('start', () => { this.controls.autoRotate = false; });
+    // Orbit: zooming leaves it turning; turning the ship by hand stops it. Left alone for a while, it speeds
+    // back up into the slow orbit and the zoom and tilt drift back to the starting view.
+    this.spin = 1;
+    this.lastTouch = -Infinity;
+    this.pointers = new Set();
+    const canvas = this.renderer.domElement, touched = () => { this.lastTouch = performance.now() / 1000; };
+    canvas.addEventListener('pointerdown', e => { this.pointers.add(e.pointerId); touched(); });
+    const up = e => { this.pointers.delete(e.pointerId); touched(); };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointermove', e => {
+      if (!this.pointers.has(e.pointerId) || !this.controls.enabled) return;
+      touched();
+      if (this.pointers.size === 1) this.spin = 0;   // one pointer turns the ship; two pinch to zoom
+    });
+    canvas.addEventListener('wheel', touched, { passive: true });
     this.home();
 
     new ResizeObserver(() => this.resize()).observe(this.el);
@@ -406,9 +423,9 @@ class Viewer {
       // it fades in as the stage passes its surface's "drawn by" value, with a brief brighter flash as it lands.
       vec4 ink(float k, float t, float drawnBy, float draw) {
         float r = (drawnBy - .5) * 2., d = draw - r;
-        float flash = 1. - smoothstep(0., .14, d);
+        float flash = 1. - smoothstep(0., .05, d);
         vec3 c = mix(mix(uTail, uNose, t), vec3(1.), .55 * flash);
-        return vec4(c, (k == 3. ? 1. : k == 2. ? .85 : .6) * smoothstep(0., .1, d));
+        return vec4(c, (k == 3. ? 1. : k == 2. ? .85 : .6) * step(0., d));
       }
       void main() {
         vec2 x = vec2(uTexel.x, 0.) * uScale, y = vec2(0., uTexel.y) * uScale, s;
@@ -519,6 +536,21 @@ class Viewer {
     this.camera.position.copy(this.controls.target).addScaledVector(dir, d);
     this.camera.lookAt(this.controls.target);
     this.controls.update();
+    this.homeView = new THREE.Spherical().setFromVector3(dir.multiplyScalar(d));
+  }
+
+  // After a while untouched: the orbit accelerates back up to speed, and the zoom and tilt ease back home.
+  settle(dt) {
+    if (calm() || this.pointers.size) return;
+    const idle = performance.now() / 1000 - this.lastTouch - SETTLE;
+    if (idle <= 0) return;
+    this.spin = Math.min(1, this.spin + dt / 3);
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const s = new THREE.Spherical().setFromVector3(offset);
+    const k = (1 - Math.exp(-dt * 0.7)) * Math.min(1, idle / 1.5);   // a gentle start, then an easy glide
+    s.phi += (this.homeView.phi - s.phi) * k;
+    s.radius += (this.homeView.radius - s.radius) * k;
+    this.camera.position.copy(this.controls.target).add(offset.setFromSpherical(s));
   }
 
   // The reveal at `time` seconds, or null for the finished ship with no reveal parts: the functional blocks'
@@ -557,6 +589,8 @@ class Viewer {
       const end = STAGES[3][0] + STAGES[3][1];
       this.setReveal(FREEZE >= 0 && FREEZE < 1 ? FREEZE * end : this.time);
     }
+    this.settle(dt);
+    this.controls.autoRotateSpeed = ORBIT * this.spin * this.spin * (3 - 2 * this.spin);   // eased up to speed
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     if (this.revealing || this.lineMode) this.drawEdges();
@@ -582,7 +616,7 @@ class Viewer {
       bar.append(b);
       return b;
     };
-    add('reset', 'Reset view', () => { this.controls.autoRotate = false; this.home(); });
+    add('reset', 'Reset view', () => { this.home(); this.lastTouch = -Infinity; });
     add('lines', 'Line drawing', b => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
