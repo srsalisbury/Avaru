@@ -1,8 +1,7 @@
 // Avaru ship viewer: a ship in the drafting room. Navy space, a 1 m blueprint grid on the floor that fades into
 // the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal: the hull drawn as
-// see-through line drawing (all armor merged, so only its real edges and creases show, and the other blocks
-// fainter), then the
-// ship filling in from tail to nose.
+// see-through line drawing made the way the blueprints are (outline, block edges, steps and creases, never the
+// seams between armor blocks), then the ship filling in from tail to nose.
 //
 // Markup (nothing loads until the button is pressed):
 //   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka">
@@ -14,7 +13,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
 const HOLD = 0.9, SWEEP = 2.6;   // seconds: line drawing alone, then the tail-to-nose fill
@@ -51,56 +49,6 @@ function hasWebGL() {
 }
 
 const materialsOf = o => (Array.isArray(o.material) ? o.material : [o.material]);
-
-// The edges of a triangle soup (world-space xyz per corner, 3 corners per triangle) where the surface really
-// turns: vertices welded to the millimetre, and an edge drawn only if the faces meeting there lie in planes more
-// than `angle` degrees apart, or if only one face has it (an outline). A face and its back count as one plane, so
-// flipped or double-sided armor faces and the diagonals of flat quads draw nothing.
-function hullEdges(tri, angle) {
-  const key = (x, y, z) => `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
-  const ids = new Map(), pts = [];
-  const id = i => {
-    const k = key(tri[i], tri[i + 1], tri[i + 2]);
-    let v = ids.get(k);
-    if (v === undefined) { v = pts.length / 3; ids.set(k, v); pts.push(tri[i], tri[i + 1], tri[i + 2]); }
-    return v;
-  };
-  const edges = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let t = 0; t < tri.length; t += 9) {
-    const v = [id(t), id(t + 3), id(t + 6)];
-    if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;   // degenerate
-    a.fromArray(tri, t); b.fromArray(tri, t + 3); c.fromArray(tri, t + 6);
-    const n = b.sub(a).cross(c.sub(a));
-    if (n.lengthSq() < 1e-12) continue;
-    n.normalize();
-    for (let e = 0; e < 3; e++) {
-      const i = v[e], j = v[(e + 1) % 3], k = i < j ? `${i}_${j}` : `${j}_${i}`;
-      let list = edges.get(k);
-      if (!list) edges.set(k, list = [i, j]);
-      list.push(n.x, n.y, n.z);
-    }
-  }
-  const cos = Math.cos(THREE.MathUtils.degToRad(angle)), out = [];
-  const dot = (l, f, g) => l[2 + f * 3] * l[2 + g * 3] + l[3 + f * 3] * l[3 + g * 3] + l[4 + f * 3] * l[4 + g * 3];
-  for (const list of edges.values()) {
-    const faces = (list.length - 2) / 3;
-    // Faces that sit back to back (opposite normals on one edge: two blocks touching inside the hull, a
-    // double-sided face, or a flipped triangle in a flat panel) cancel out; only the faces left shape the surface.
-    const left = [];
-    for (let f = 0; f < faces; f++) {
-      const twin = left.findIndex(g => dot(list, f, g) < -0.999);
-      twin >= 0 ? left.splice(twin, 1) : left.push(f);
-    }
-    let draw = left.length === 1;   // an open border of the hull
-    for (let i = 0; i < left.length && !draw; i++)
-      for (let j = i + 1; j < left.length && !draw; j++)
-        if (Math.abs(dot(list, left[i], left[j])) < cos) draw = true;   // a real crease
-    if (draw) out.push(pts[list[0] * 3], pts[list[0] * 3 + 1], pts[list[0] * 3 + 2], pts[list[1] * 3], pts[list[1] * 3 + 1], pts[list[1] * 3 + 2]);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  return g;
-}
 
 class Viewer {
   constructor(el) {
@@ -193,26 +141,12 @@ class Viewer {
     this.scene.add(this.floor(), this.shadow(size));
     this.scene.fog = new THREE.Fog(NAVY, this.radius * 3, this.radius * 9);
 
-    // Meshes, split into armor (the exporter names those meshes "armor:<material>") and the rest.
-    const json = gltf.parser.json;
-    const meshName = o => {
-      const a = gltf.parser.associations.get(o);
-      return a && a.meshes !== undefined ? json.meshes[a.meshes]?.name || '' : '';
-    };
     this.meshes = [];
-    const armor = [];
-    ship.traverse(o => {
-      if (!o.isMesh) return;
-      this.meshes.push(o);
-      let isArmor = meshName(o).startsWith('armor:');
-      for (let p = o; !isArmor && p; p = p.parent) isArmor = (p.name || '').startsWith('armor:');
-      if (isArmor) armor.push(o);
-    });
+    ship.traverse(o => { if (o.isMesh) this.meshes.push(o); });
 
-    // Blueprint layer: line drawings of the armor hull (merged into one) and of the other blocks (merged too,
-    // fainter). The meshes are drawn into the depth buffer only, invisible, so the drawing is see-through but
-    // lines behind the ship stay hidden.
-    this.ghostMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [this.ghostPlane] });
+    // The unrevealed part of the ship is see-through: drawn into the depth buffer only, so it hides the finished
+    // part behind it and the background shows instead. The line drawing goes over it (edgePass).
+    this.ghostMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, clippingPlanes: [this.ghostPlane] });
     this.ghosts = new THREE.Group();
     for (const o of this.meshes) {
       const g = new THREE.Mesh(o.geometry, this.ghostMaterial);
@@ -220,13 +154,8 @@ class Viewer {
       g.matrix.copy(o.matrixWorld);
       this.ghosts.add(g);
     }
-    const rest = this.meshes.filter(o => !armor.includes(o));
-    this.lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, clippingPlanes: [this.ghostPlane] });
-    this.detailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, clippingPlanes: [this.ghostPlane] });
-    this.lines = new THREE.Group();
-    if (armor.length) this.lines.add(this.hullLines(armor, this.lineMaterial));
-    if (rest.length) this.lines.add(this.hullLines(rest, armor.length ? this.detailMaterial : this.lineMaterial));
-    this.scene.add(this.ghosts, this.lines);
+    this.scene.add(this.ghosts);
+    this.edgePass(ship, gltf);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
@@ -264,37 +193,204 @@ class Viewer {
       this.clock.start();
       this.renderer.setAnimationLoop(() => this.frame());
     };
-    (this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve()).then(show, show);
+    // The line passes' shaders compile on their first use: run them once here, while the button still covers it.
+    const warm = () => { this.sweepT = this.sweepT ?? 0; this.drawEdges(); show(); };
+    (this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve()).then(warm, warm);
   }
 
-  // One line drawing for the hull: the armor meshes merged in world space (positions only), so the shared faces
-  // between blocks vanish and only edges where the surface really turns are drawn. Coloured mint at the tail to
-  // purple at the nose.
-  hullLines(meshes, material) {
-    const parts = [];
-    for (const o of meshes) {
-      const src = o.geometry, pos = src.attributes.position, idx = src.index;
-      const count = idx ? idx.count : pos.count, out = new Float32Array(count * 3), v = new THREE.Vector3();
-      for (let i = 0; i < count; i++) {
-        const k = idx ? idx.getX(i) : i;
-        v.set(pos.getX(k), pos.getY(k), pos.getZ(k)).applyMatrix4(o.matrixWorld);
-        out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+  // The line drawing, found the way the blueprints find theirs: the ship is drawn off screen as flat region ids
+  // (all armor one region, so paint and block seams draw nothing; every other block its own region, split by its
+  // parts' colours), as depth and as surface direction, and a line goes wherever neighbouring pixels differ: the
+  // outline (heavier), a change of region or a step in depth of 4 cm or more, or a crease where the surface turns
+  // by more than 6 degrees (fine). Flat seams between blocks have the same direction on both sides, so they draw
+  // nothing; shallow slopes meeting do. Lines are mint at the tail to purple at the nose.
+  edgePass(ship, gltf) {
+    const root = ship.children.length === 1 ? ship.children[0] : ship;
+    const blockOf = o => { while (o.parent && o.parent !== root) o = o.parent; return o; };
+    const json = gltf.parser.json;
+    const meshName = o => {
+      for (let p = o; p; p = p.parent) {
+        const a = gltf.parser.associations.get(p);
+        if (a && a.meshes !== undefined) return json.meshes[a.meshes]?.name || '';
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(out, 3));
-      parts.push(g);
+      return '';
+    };
+    const isArmor = (m, o) => (m.name || '').startsWith('Armor_') || meshName(o).startsWith('armor:');
+    // Stickers, lettering and buttons are printed on surfaces, not shape: left out, so the surface under them shows.
+    const printed = m => /^Atlas(Font|Button|Decal_Stickers)/.test(m.name || '');
+    // Cut-out materials (glass frames, trims) keep their holes.
+    const cut = m => m.alphaTest > 0 && !!m.map;
+
+    // A block's parts of about the same colour are one region (base colour times the texture's average).
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 16;
+    const pg = probe.getContext('2d', { willReadFrequently: true });
+    const average = new Map(), groups = [], groupOf = new Map();
+    const averageColour = image => {
+      if (!image) return [1, 1, 1];
+      if (!average.has(image)) {
+        let rgb = [1, 1, 1];
+        try {
+          pg.clearRect(0, 0, 16, 16);
+          pg.drawImage(image, 0, 0, 16, 16);
+          const d = pg.getImageData(0, 0, 16, 16).data, s = [0, 0, 0];
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
+          if (n) rgb = s.map(v => v / n / 255);
+        } catch { /* unreadable: white */ }
+        average.set(image, rgb);
+      }
+      return average.get(image);
+    };
+    const colourGroup = m => {
+      if (!groupOf.has(m)) {
+        const base = m.color ? m.color.getRGB({}, THREE.SRGBColorSpace) : { r: 1, g: 1, b: 1 };
+        const t = averageColour(m.map?.image);
+        const c = [base.r * t[0], base.g * t[1], base.b * t[2]];
+        let id = groups.findIndex(g => Math.hypot(g[0] - c[0], g[1] - c[1], g[2] - c[2]) < 0.09);
+        if (id < 0) { id = groups.length; groups.push(c); }
+        groupOf.set(m, id);
+      }
+      return groupOf.get(m);
+    };
+
+    const span = { value: new THREE.Vector2(this.span[0], this.span[1]) };
+    const vertexShader = `uniform vec2 uSpan; varying vec3 vN; varying float vT; varying vec2 vUv;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x);
+        vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+    const head = `varying vec3 vN; varying float vT; varying vec2 vUv;
+      #ifdef CUT
+      uniform sampler2D uMap; uniform float uCut;
+      #endif
+      `;
+    const discardCut = '\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
+    const material = (m, fragment, uniforms) => new THREE.ShaderMaterial({
+      vertexShader, fragmentShader: head + fragment.replace('CUT;', discardCut), side: THREE.DoubleSide,
+      defines: cut(m) ? { CUT: '' } : {},
+      uniforms: { uSpan: span, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
+    });
+    const regionIds = new Map(), idMaterials = new Map(), normalMaterials = new Map();
+    const idMaterial = (m, o) => {
+      const region = isArmor(m, o) ? 'armor' : `${blockOf(o).id}:${colourGroup(m)}`;
+      if (!regionIds.has(region)) regionIds.set(region, regionIds.size);
+      const key = cut(m) ? `${region}|${m.uuid}` : region;
+      if (!idMaterials.has(key)) {
+        const id = regionIds.get(region);
+        idMaterials.set(key, material(m, 'uniform vec3 uId; void main() { CUT; gl_FragColor = vec4(uId, 1.); }',
+          { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) } }));
+      }
+      return idMaterials.get(key);
+    };
+    const normalMaterial = m => {
+      const key = cut(m) ? m.uuid : '';
+      if (!normalMaterials.has(key))
+        normalMaterials.set(key, material(m, 'void main() { CUT; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, clamp(vT, 0., 1.)); }'));
+      return normalMaterials.get(key);
+    };
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
+
+    this.edgeScene = new THREE.Scene();
+    for (const o of this.meshes) {
+      const mats = materialsOf(o);
+      if (mats.every(printed)) continue;
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m)); return Array.isArray(o.material) ? list : list[0]; };
+      const e = new THREE.Mesh(o.geometry);
+      e.matrixAutoUpdate = false;
+      e.matrix.copy(o.matrixWorld);
+      e.userData.id = pick(m => idMaterial(m, o));
+      e.userData.normal = pick(normalMaterial);
+      this.edgeScene.add(e);
     }
-    const merged = mergeGeometries(parts);
-    const edges = hullEdges(merged.attributes.position.array, 30);
-    merged.dispose(); parts.forEach(g => g.dispose());
-    const p = edges.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
-    const [z0, z1] = this.span;
-    for (let i = 0; i < p.count; i++) {
-      c.copy(MINT).lerp(PURPLE, THREE.MathUtils.clamp((p.getZ(i) - z0) / (z1 - z0), 0, 1));
-      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-    }
-    edges.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    return new THREE.LineSegments(edges, material);
+
+    // Finds the lines in the off-screen images and draws them over the frame.
+    const srgb = c => new THREE.Vector3(...Object.values(c.getRGB({}, THREE.SRGBColorSpace)));
+    this.edgeQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false,
+      uniforms: {
+        tId: { value: null }, tNrm: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() },
+        uNear: { value: 0.1 }, uFar: { value: 1000 }, uScale: { value: 1 }, uPx: { value: 0.001 }, uSweep: { value: 0 },
+        uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `uniform sampler2D tId, tNrm, tDepth; uniform vec2 uTexel; uniform float uNear, uFar, uPx, uSweep, uScale;
+        uniform vec3 uTail, uNose; varying vec2 vUv;
+        bool on(vec2 p) { return texture2D(tId, p).a > .5; }
+        float dist(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - (uFar - uNear) * d); }
+        // 0 nothing, 1 crease, 2 region change or depth step, 3 outline.
+        float kind(vec2 a, vec2 b) {
+          vec4 ia = texture2D(tId, a), ib = texture2D(tId, b);
+          bool oa = ia.a > .5, ob = ib.a > .5;
+          if (!oa && !ob) return 0.;
+          if (oa != ob) return 3.;
+          if (any(greaterThan(abs(ia.rgb - ib.rgb), vec3(.5 / 255.)))) return 2.;
+          float za = dist(a), zb = dist(b);
+          if (abs(za - zb) > max(.04, za * uPx * 4.)) return 2.;
+          vec3 na = texture2D(tNrm, a).xyz * 2. - 1., nb = texture2D(tNrm, b).xyz * 2. - 1.;
+          if (dot(normalize(na), normalize(nb)) < ${Math.cos(6 * Math.PI / 180).toFixed(6)}) return 1.;
+          return 0.;
+        }
+        void main() {
+          vec2 x = vec2(uTexel.x, 0.) * uScale, y = vec2(0., uTexel.y) * uScale;
+          // As on the blueprints: creases 1 px (one side of the edge), steps 2 px (both sides), the outline 3 px
+          // (one more outside the ship).
+          float k = max(kind(vUv, vUv + x), kind(vUv, vUv + y));
+          float back = max(kind(vUv, vUv - x), kind(vUv, vUv - y));
+          if (back >= 2.) k = max(k, back);
+          bool here = on(vUv);
+          if (k < 3. && !here && (on(vUv + 2. * x) || on(vUv - 2. * x) || on(vUv + 2. * y) || on(vUv - 2. * y)
+              || on(vUv + x + y) || on(vUv - x - y) || on(vUv + x - y) || on(vUv - x + y))) k = 3.;
+          if (k == 0.) discard;
+          // The surface the line belongs to: this pixel's, or for an outline outside the ship, the nearest inside.
+          vec2 s = vUv;
+          if (!here) {
+            vec2 c[8]; c[0] = x; c[1] = -x; c[2] = y; c[3] = -y; c[4] = 2. * x; c[5] = -2. * x; c[6] = 2. * y; c[7] = -2. * y;
+            for (int i = 0; i < 8; i++) if (on(vUv + c[i])) { s = vUv + c[i]; break; }
+          }
+          float t = texture2D(tNrm, s).a;
+          if (t < uSweep) discard;   // that part is already filled in
+          gl_FragColor = vec4(mix(uTail, uNose, t), k == 3. ? 1. : k == 2. ? .85 : .6);
+        }`,
+    }));
+    this.edgeQuad.frustumCulled = false;
+    this.quadScene = new THREE.Scene();
+    this.quadScene.add(this.edgeQuad);
+    this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+
+  // Off-screen images at the canvas's own resolution (remade when it changes size).
+  edgeTargets() {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    if (this.idTarget && this.idTarget.width === size.x && this.idTarget.height === size.y) return;
+    if (this.idTarget) { this.idTarget.depthTexture.dispose(); this.idTarget.dispose(); this.normalTarget.dispose(); }
+    const opts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
+    this.idTarget = new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+    this.normalTarget = new THREE.WebGLRenderTarget(size.x, size.y, opts);
+    const u = this.edgeQuad.material.uniforms;
+    u.tId.value = this.idTarget.texture;
+    u.tDepth.value = this.idTarget.depthTexture;
+    u.tNrm.value = this.normalTarget.texture;
+    u.uTexel.value.set(1 / size.x, 1 / size.y);
+    // Lines keep their width in CSS pixels on high-density screens.
+    u.uScale.value = Math.max(1, Math.round(this.renderer.getPixelRatio()));
+    u.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / size.y * u.uScale.value;
+  }
+
+  drawEdges() {
+    this.edgeTargets();
+    const r = this.renderer, u = this.edgeQuad.material.uniforms;
+    const use = key => { for (const e of this.edgeScene.children) e.material = e.userData[key]; };
+    r.setClearColor(0x000000, 0);
+    use('id'); r.setRenderTarget(this.idTarget); r.render(this.edgeScene, this.camera);
+    use('normal'); r.setRenderTarget(this.normalTarget); r.render(this.edgeScene, this.camera);
+    r.setRenderTarget(null);
+    r.setClearColor(NAVY, 1);
+    u.uNear.value = this.camera.near;
+    u.uFar.value = this.camera.far;
+    u.uSweep.value = this.lineMode ? -1 : this.sweepT;
+    r.autoClear = false;
+    r.render(this.quadScene, this.quadCamera);
+    r.autoClear = true;
   }
 
   // The floor: a 1 m grid (5 m lines stronger) in the blueprint's blue, fading out with distance.
@@ -348,9 +444,9 @@ class Viewer {
       const [z0, z1] = this.span, z = z0 - 0.05 + (z1 - z0 + 0.1) * k;
       this.solidPlane.constant = z;     // solid where z <= sweep
       this.ghostPlane.constant = -z;    // drawing where z >= sweep
+      this.sweepT = (z - z0) / (z1 - z0);
     }
     this.ghosts.visible = on || !!this.lineMode;
-    this.lines.visible = on || !!this.lineMode;
     if (this.lineMode) { this.ghostPlane.constant = Infinity; }
   }
 
@@ -367,6 +463,7 @@ class Viewer {
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    if (this.revealing || this.lineMode) this.drawEdges();
   }
 
   resize() {
@@ -397,7 +494,7 @@ class Viewer {
       this.revealing = false;
       for (const o of this.meshes) o.visible = !this.lineMode;
       this.ghostPlane.constant = Infinity;
-      this.ghosts.visible = this.lines.visible = this.lineMode;
+      this.ghosts.visible = this.lineMode;
     }, false);
     this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
     return bar;
