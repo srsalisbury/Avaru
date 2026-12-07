@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0C0D1D">
+<title>Avaru Racing — Hangar</title>
+<link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/ship-viewer.css">
+<style>
+html,body{height:100%}
+body{margin:0;background:#0C0D1D;color:#ECEDF7;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{flex:0 0 auto;display:flex;align-items:center;gap:24px;padding:14px max(24px,calc((100% - 1200px) / 2));background:rgba(20,21,42,.92);border-bottom:1px solid #262948}
+header a{color:#ECEDF7;text-decoration:none}
+.hg-logo img{display:block;height:34px;width:auto;transition:transform .35s cubic-bezier(.2,.7,.2,1),filter .35s ease}
+.hg-logo:hover img{transform:translateY(-1px) scale(1.04);filter:drop-shadow(-8px 0 14px rgba(81,255,201,.45)) drop-shadow(8px 0 14px rgba(188,119,255,.5))}
+.hg-ship{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:14px}
+.hg-tag,.hg-back{font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+.hg-tag{color:#BC77FF;white-space:nowrap}
+.hg-name{margin:0;font-family:Michroma,sans-serif;font-weight:400;font-size:22px;letter-spacing:.06em;line-height:1}
+.hg-back{display:inline-block;padding:12px 18px;border:1px solid #7A7EA6;border-radius:2px;background:rgba(12,13,29,.55);transition:border-color .3s ease,transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s ease}
+.hg-back:hover{border-color:#51FFC9;transform:scale(1.04);box-shadow:-8px 0 24px rgba(81,255,201,.22),8px 0 24px rgba(188,119,255,.22)}
+.sv{flex:1 1 auto;min-height:0}
+.hg-help{position:absolute;left:16px;bottom:16px;margin:0;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#6E7299;pointer-events:none}
+@media (max-width:720px){header{gap:14px;padding:10px 14px}.hg-logo img{height:28px}.hg-ship{justify-content:flex-start;flex-direction:column;gap:6px}.hg-name{font-size:18px}.hg-tag{font-size:10px}.hg-back{padding:12px 14px}.hg-help{left:10px;bottom:14px;max-width:55%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{ "imports": { "three": "./assets/three/three.module.js", "three/addons/": "./assets/three/addons/" } }</script>
+</head>
+<body>
+<header>
+<a class="hg-logo" href="index.html" aria-label="Avaru Racing home"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing"></a>
+<div class="hg-ship"><span class="hg-tag" id="hg-tag"></span><h1 class="hg-name" id="hg-name"></h1></div>
+<a class="hg-back" id="hg-back" href="fleet.html">← Fleet</a>
+</header>
+<script type="module">
+import { mountAll } from './assets/ship-viewer.js';
+// The ships with a hangar: hangar.html?ship=eka
+const SHIPS = {
+  eka: { name: 'EKA', tag: 'Atmospheric Sprinter', model: 'assets/ships/models/eka/scene.gltf', light: 'assets/ships/models/eka.glb', lightBytes: 5740784 },
+  aeres: { name: 'AERES', tag: 'Light Atmo Smuggler', model: 'assets/ships/models/aeres/scene.gltf', light: 'assets/ships/models/aeres.glb', lightBytes: 8832424 },
+};
+const id = new URLSearchParams(location.search).get('ship');
+const ship = SHIPS[id];
+if (!ship) location.replace('fleet.html');
+else {
+  document.title = `Avaru Racing — ${ship.name[0] + ship.name.slice(1).toLowerCase()} in the hangar`;
+  document.getElementById('hg-name').textContent = ship.name;
+  document.getElementById('hg-tag').textContent = ship.tag;
+  document.getElementById('hg-back').href = `fleet.html#${id}`;
+  const sv = document.createElement('div');
+  sv.className = 'sv sv-page';
+  Object.assign(sv.dataset, { model: ship.model, light: ship.light, lightBytes: ship.lightBytes, name: ship.name[0] + ship.name.slice(1).toLowerCase() });
+  sv.innerHTML = '<p class="hg-help">Drag to turn · Scroll or pinch to zoom</p>';
+  document.body.append(sv);
+  mountAll();
+}
+</script>
+</body>
+</html>

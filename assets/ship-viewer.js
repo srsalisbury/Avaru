@@ -4,12 +4,12 @@
 // armor blocks). On load the functional blocks assemble (fade in, slide and snap into place), then the hull is
 // sketched over them and coloured in.
 //
-// Markup (nothing loads until the button is pressed):
-//   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka">
-//     <button type="button" class="sv-load">Load 3D model</button>
-//   </div>
+// Markup:
+//   <div class="sv sv-page" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka"></div>
 // data-model is the full-detail model; data-light (optional) is the lighter one phones get, where a full set of
-// textures may not fit in memory.
+// textures may not fit in memory. With a <button class="sv-load"> inside, nothing loads until it is pressed.
+// sv-page: the viewer is the whole page (the hangar), so touch turns the ship straight away and there is no full
+// screen button; otherwise it sits in a page and phones tap to open it full screen.
 // import { mountAll } from './ship-viewer.js'; mountAll();
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -35,7 +35,6 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const phone = () => coarse() && Math.min(screen.width, screen.height) < 820;
 const ICONS = {
-  reset: '<path d="M4 9a5 5 0 1 0 1.6-3.7M4 4v3.3h3.3" />',
   lines: '<path d="M3 13l4-9 4 6 4-7" /><path d="M3 15h12" />',
   full: '<path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" />',
   close: '<path d="M4 4l10 10M14 4L4 14" />',
@@ -69,8 +68,18 @@ class Viewer {
     this.name = el.dataset.name || 'Ship';
     el.classList.add('sv-loading');
     el.setAttribute('aria-busy', 'true');
-    this.status = el.querySelector('.sv-load');
-    if (this.status) { this.status.disabled = true; this.status.textContent = 'Loading'; }
+    this.page = el.classList.contains('sv-page');
+    el.querySelector('.sv-load')?.remove();
+    // The loading bar, filled by bytes received.
+    this.status = document.createElement('div');
+    this.status.className = 'sv-progress';
+    this.status.setAttribute('role', 'progressbar');
+    this.status.setAttribute('aria-label', 'Loading Hangar');
+    this.status.setAttribute('aria-valuemin', '0');
+    this.status.setAttribute('aria-valuemax', '100');
+    this.status.innerHTML = '<span class="sv-progress-label">Loading Hangar</span><span class="sv-progress-track"><span class="sv-progress-fill"></span></span><span class="sv-progress-value">0%</span>';
+    el.append(this.status);
+    this.shown = 0;
 
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -112,25 +121,79 @@ class Viewer {
     return env;
   }
 
-  load(url) {
-    const manager = new THREE.LoadingManager();
-    manager.onProgress = (_, done, total) => {
-      if (this.status && total > 1) this.status.textContent = `Loading ${Math.round(done / total * 100)}%`;
-    };
-    const loader = new GLTFLoader(manager);
-    loader.load(url, gltf => this.ready(gltf), e => {
-      if (this.status && e.total && url.endsWith('.glb')) this.status.textContent = `Loading ${Math.round(e.loaded / e.total * 100)}%`;
-    }, err => {
+  // Shows how far the download is, 0..1; never goes backwards.
+  progress(f) {
+    f = Math.max(this.shown, Math.min(1, f));
+    if (f === this.shown && f > 0) return;
+    this.shown = f;
+    const pct = Math.floor(f * 100);
+    this.status.style.setProperty('--sv-progress', f);
+    this.status.querySelector('.sv-progress-value').textContent = pct + '%';
+    this.status.setAttribute('aria-valuenow', String(pct));
+  }
+
+  // Downloads the model with a byte count for the bar, then hands it to GLTFLoader. A .gltf is fetched first,
+  // then its buffers and images all at once; once every response has started the total is known (buffer sizes
+  // from the .gltf, images from Content-Length), and the loader is given the downloaded copies. A .glb's size
+  // comes from Content-Length, or data-light-bytes if the server compresses it.
+  async load(url) {
+    const blobs = [];
+    try {
+      const abs = u => new URL(u, location.href).href;
+      const base = url.slice(0, url.lastIndexOf('/') + 1);
+      let loaded = 0, total = 0;
+      const start = (res, expected) => {
+        if (!res.ok) throw new Error(`${res.url}: ${res.status}`);
+        total += expected || +res.headers.get('content-length') || 0;
+        return res;
+      };
+      const body = async res => {
+        const reader = res.body.getReader(), parts = [];
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+          loaded += value.length;
+          if (total) this.progress(loaded / total);
+        }
+        return new Blob(parts);
+      };
+      let gltf;
+      if (url.endsWith('.glb')) {
+        const res = start(await fetch(url), +this.el.dataset.lightBytes);
+        gltf = await new GLTFLoader().parseAsync(await (await body(res)).arrayBuffer(), base);
+      } else {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`${url}: ${res.status}`);
+        const text = await res.text(), json = JSON.parse(text);
+        const files = [...(json.buffers || []).map(b => [b.uri, b.byteLength]), ...(json.images || []).map(i => [i.uri, 0])]
+          .filter(([u]) => u && !u.startsWith('data:'))
+          .map(([u, n]) => [abs(base + u), n]);
+        const responses = await Promise.all(files.map(async ([u, n]) => start(await fetch(u), n)));
+        const urls = new Map();
+        await Promise.all(responses.map(async (r, i) => {
+          const blob = URL.createObjectURL(await body(r));
+          blobs.push(blob);
+          urls.set(files[i][0], blob);
+        }));
+        const manager = new THREE.LoadingManager();
+        manager.setURLModifier(u => urls.get(abs(u)) || u);
+        gltf = await new GLTFLoader(manager).parseAsync(text, base);
+      }
+      this.progress(1);
+      blobs.forEach(b => URL.revokeObjectURL(b));
+      this.ready(gltf);
+    } catch (err) {
       console.error(err);
+      blobs.forEach(b => URL.revokeObjectURL(b));
       this.el.classList.remove('sv-loading');
       this.el.classList.add('sv-failed');
-      if (this.status) { this.status.disabled = false; this.status.textContent = 'Could not load the model'; }
-    });
+      this.status.querySelector('.sv-progress-label').textContent = 'Could not load the hangar';
+    }
   }
 
   ready(gltf) {
     const ship = gltf.scene;
-    if (this.status) this.status.textContent = 'Preparing';
     // Stand the ship on the floor, centred, nose towards +Z (the exporter's "front").
     const box = new THREE.Box3().setFromObject(ship), size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
     ship.position.set(-centre.x, -box.min.y, -centre.z);
@@ -228,12 +291,13 @@ class Viewer {
     this.el.prepend(this.renderer.domElement);
     this.resize();
     const show = () => {
-      this.status?.remove();
+      this.status.classList.add('sv-progress-done');
+      setTimeout(() => this.status.remove(), 600);
       this.el.append(this.toolbar());
       this.el.classList.remove('sv-loading');
       this.el.classList.add('sv-ready');
       this.el.removeAttribute('aria-busy');
-      if (coarse()) {
+      if (coarse() && !this.page) {
         this.controls.enabled = false;
         const hint = document.createElement('button');
         hint.type = 'button'; hint.className = 'sv-tap'; hint.textContent = 'Tap to explore';
@@ -613,9 +677,23 @@ class Viewer {
     return m;
   }
 
+  // How far back the home view stands: framed by height in a wide view, by width in a tall one (a phone held
+  // upright), so the whole ship is in frame either way.
+  homeDistance() {
+    const aspect = this.el.clientWidth / this.el.clientHeight || this.camera.aspect;
+    const v = THREE.MathUtils.degToRad(this.camera.fov / 2), h = Math.atan(Math.tan(v) * aspect);
+    const d = Math.max(this.radius / Math.sin(v) * 0.58, this.radius / Math.sin(h) * 0.8);
+    this.controls.maxDistance = Math.max(this.radius * 4.5, d * 1.3);
+    // The floor fades into the fog beyond the ship, wherever the camera stands.
+    const far = Math.max(1, d / (this.radius * 2.24));
+    this.scene.fog.near = this.radius * 3 * far;
+    this.scene.fog.far = this.radius * 9 * far;
+    return d;
+  }
+
   // Three-quarter view from the front left, a little above, the whole ship in frame.
   home() {
-    const d = this.radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.58;
+    const d = this.homeDistance();
     const dir = new THREE.Vector3(-0.62, 0.38, 0.69).normalize();
     this.camera.position.copy(this.controls.target).addScaledVector(dir, d);
     this.camera.lookAt(this.controls.target);
@@ -719,6 +797,7 @@ class Viewer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.homeView) this.homeView.radius = this.homeDistance();   // the view glides to the new framing
   }
 
   toolbar() {
@@ -733,14 +812,13 @@ class Viewer {
       bar.append(b);
       return b;
     };
-    add('reset', 'Reset view', () => { this.home(); this.lastTouch = -Infinity; });
     add('lines', 'Line drawing', b => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
       if (this.revealing) this.setReveal(null);   // skip the rest of the reveal
       for (const o of this.meshes) o.visible = !this.lineMode;
     }, false);
-    this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
+    if (!this.page) this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
     return bar;
   }
 

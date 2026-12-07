@@ -9,6 +9,14 @@
 .sv-tap{top:auto;bottom:18px;transform:translateX(-50%)}
 .sv-tap:hover{transform:translateX(-50%) scale(1.04)}
 .sv-failed .sv-load{border-color:#FF8A8A}
+.sv-progress{--sv-progress:0;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,72%);display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 16px;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#ECEDF7;transition:opacity .5s ease}
+.sv-progress-value{color:#51FFC9;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.sv-progress-track{grid-column:1/-1;grid-row:2;position:relative;height:3px;background:#262948;border-radius:2px;overflow:hidden}
+.sv-progress-fill{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--sv-progress));background:linear-gradient(90deg,#51FFC9,#BC77FF);box-shadow:0 0 12px rgba(81,255,201,.5);transition:transform .2s linear}
+.sv-progress-done{opacity:0}
+.sv-failed .sv-progress-label{color:#FF8A8A}
+.sv-failed .sv-progress-value{display:none}
+.sv-page{aspect-ratio:auto;border:0;border-radius:0}
 .sv-nogl::after{content:"3D view needs WebGL";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8B8FB5}
 .sv-tools{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;opacity:.75;transition:opacity .3s ease}
 .sv:hover .sv-tools,.sv-tools:focus-within,.sv-full .sv-tools{opacity:1}
@@ -20,4 +28,4 @@
 .sv-full .sv-tools{top:16px;bottom:auto;right:16px}
 html.sv-locked{overflow:hidden}
 @media (max-width:720px){.sv-tools{right:8px;bottom:8px}.sv-tool{width:44px;height:44px}}
-@media (prefers-reduced-motion:reduce){.sv-load,.sv-tap,.sv-tool{transition:none}}
+@media (prefers-reduced-motion:reduce){.sv-load,.sv-tap,.sv-tool,.sv-progress,.sv-progress-fill{transition:none}}
