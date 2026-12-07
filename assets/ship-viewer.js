@@ -1,19 +1,27 @@
 // Avaru ship viewer: a ship in the drafting room. Navy space, a 1 m blueprint grid on the floor that fades into
-// the dark, mint and purple rim light, and a line-drawing reveal swept from tail to nose when the model loads.
+// the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal: the hull drawn as
+// one line drawing (all armor merged, so only its real edges and creases show) over dark silhouettes, then the
+// ship filling in from tail to nose.
 //
 // Markup (nothing loads until the button is pressed):
-//   <div class="sv" data-model="assets/ships/models/eka.glb" data-name="Eka">
-//     <img class="sv-poster" src="..." alt="">            (optional still)
+//   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka">
 //     <button type="button" class="sv-load">Load 3D model</button>
 //   </div>
+// data-model is the full-detail model; data-light (optional) is the lighter one phones get, where a full set of
+// textures may not fit in memory.
 // import { mountAll } from './ship-viewer.js'; mountAll();
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
+const HOLD = 0.9, SWEEP = 2.6;   // seconds: line drawing alone, then the tail-to-nose fill
+// For checking the reveal: ?svfreeze=0.4 holds it at that point (0 = all line drawing, 1 = skip to the end).
+const FREEZE = parseFloat(new URLSearchParams(location.search).get('svfreeze'));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
+const phone = () => coarse() && Math.min(screen.width, screen.height) < 820;
 const ICONS = {
   reset: '<path d="M4 9a5 5 0 1 0 1.6-3.7M4 4v3.3h3.3" />',
   lines: '<path d="M3 13l4-9 4 6 4-7" /><path d="M3 15h12" />',
@@ -41,6 +49,58 @@ function hasWebGL() {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }
 
+const materialsOf = o => (Array.isArray(o.material) ? o.material : [o.material]);
+
+// The edges of a triangle soup (world-space xyz per corner, 3 corners per triangle) where the surface really
+// turns: vertices welded to the millimetre, and an edge drawn only if the faces meeting there lie in planes more
+// than `angle` degrees apart, or if only one face has it (an outline). A face and its back count as one plane, so
+// flipped or double-sided armor faces and the diagonals of flat quads draw nothing.
+function hullEdges(tri, angle) {
+  const key = (x, y, z) => `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
+  const ids = new Map(), pts = [];
+  const id = i => {
+    const k = key(tri[i], tri[i + 1], tri[i + 2]);
+    let v = ids.get(k);
+    if (v === undefined) { v = pts.length / 3; ids.set(k, v); pts.push(tri[i], tri[i + 1], tri[i + 2]); }
+    return v;
+  };
+  const edges = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < tri.length; t += 9) {
+    const v = [id(t), id(t + 3), id(t + 6)];
+    if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;   // degenerate
+    a.fromArray(tri, t); b.fromArray(tri, t + 3); c.fromArray(tri, t + 6);
+    const n = b.sub(a).cross(c.sub(a));
+    if (n.lengthSq() < 1e-12) continue;
+    n.normalize();
+    for (let e = 0; e < 3; e++) {
+      const i = v[e], j = v[(e + 1) % 3], k = i < j ? `${i}_${j}` : `${j}_${i}`;
+      let list = edges.get(k);
+      if (!list) edges.set(k, list = [i, j]);
+      list.push(n.x, n.y, n.z);
+    }
+  }
+  const cos = Math.cos(THREE.MathUtils.degToRad(angle)), out = [];
+  const dot = (l, f, g) => l[2 + f * 3] * l[2 + g * 3] + l[3 + f * 3] * l[3 + g * 3] + l[4 + f * 3] * l[4 + g * 3];
+  for (const list of edges.values()) {
+    const faces = (list.length - 2) / 3;
+    // Faces that sit back to back (opposite normals on one edge: two blocks touching inside the hull, a
+    // double-sided face, or a flipped triangle in a flat panel) cancel out; only the faces left shape the surface.
+    const left = [];
+    for (let f = 0; f < faces; f++) {
+      const twin = left.findIndex(g => dot(list, f, g) < -0.999);
+      twin >= 0 ? left.splice(twin, 1) : left.push(f);
+    }
+    let draw = left.length === 1;   // an open border of the hull
+    for (let i = 0; i < left.length && !draw; i++)
+      for (let j = i + 1; j < left.length && !draw; j++)
+        if (Math.abs(dot(list, left[i], left[j])) < cos) draw = true;   // a real crease
+    if (draw) out.push(pts[list[0] * 3], pts[list[0] * 3 + 1], pts[list[0] * 3 + 2], pts[list[1] * 3], pts[list[1] * 3 + 1], pts[list[1] * 3 + 2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return g;
+}
+
 class Viewer {
   constructor(el) {
     this.el = el;
@@ -48,13 +108,13 @@ class Viewer {
     el.classList.add('sv-loading');
     el.setAttribute('aria-busy', 'true');
     this.status = el.querySelector('.sv-load');
-    if (this.status) { this.status.disabled = true; this.status.textContent = 'Loading 0%'; }
+    if (this.status) { this.status.disabled = true; this.status.textContent = 'Loading'; }
 
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setClearColor(NAVY, 1);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = 1.0;
     r.localClippingEnabled = true;
     r.domElement.className = 'sv-canvas';
     r.domElement.setAttribute('aria-label', `${this.name}, 3D model. Drag to turn, scroll or pinch to zoom.`);
@@ -63,24 +123,27 @@ class Viewer {
     this.scene = new THREE.Scene();
     this.scene.environment = this.studio();
     this.camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 1000);
-    this.clock = new THREE.Clock();
-    this.sweep = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-    this.load(el.dataset.model);
+    this.clock = new THREE.Clock(false);
+    // The fill shows on the tail side of the sweep, the line drawing on the nose side.
+    this.solidPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    this.ghostPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const url = (phone() && el.dataset.light) || el.dataset.model;
+    this.load(url);
   }
 
-  // Reflections: a dark navy room with a soft white panel overhead and mint and purple panels either side, so
-  // metal picks up the site's colours without any glow in the picture itself.
+  // Reflections: a soft grey-navy room with a white panel overhead and a front fill; the mint and purple side
+  // panels are faint, so they only catch the edges of metal.
   studio() {
     const room = new THREE.Scene();
-    room.add(new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: 0x2a2d48, side: THREE.BackSide })));
-    const panel = (color, strength, w, h, pos, look) => {
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshBasicMaterial({ color: 0x2c2f45, side: THREE.BackSide })));
+    const panel = (color, strength, w, h, pos) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), side: THREE.DoubleSide }));
-      m.position.set(...pos); m.lookAt(...look); room.add(m);
+      m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
     };
-    panel(0xffffff, 3.2, 12, 7, [0, 9, 2], [0, 0, 0]);
-    panel(0x51FFC9, 1.1, 4, 8, [-9, 2, -3], [0, 0, 0]);
-    panel(0xBC77FF, 1.1, 4, 8, [9, 2, -3], [0, 0, 0]);
-    panel(0xffffff, 1.2, 14, 4, [0, 1, 9], [0, 0, 0]);
+    panel(0xffffff, 3.0, 12, 7, [0, 9, 2]);
+    panel(0xffffff, 1.2, 14, 4, [0, 1, 9]);
+    panel(0x51FFC9, 0.15, 4, 8, [-9, 2, -3]);
+    panel(0xBC77FF, 0.15, 4, 8, [9, 2, -3]);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(room, 0.04).texture;
     pmrem.dispose();
@@ -88,8 +151,13 @@ class Viewer {
   }
 
   load(url) {
-    new GLTFLoader().load(url, gltf => this.ready(gltf.scene), e => {
-      if (this.status && e.total) this.status.textContent = `Loading ${Math.round(e.loaded / e.total * 100)}%`;
+    const manager = new THREE.LoadingManager();
+    manager.onProgress = (_, done, total) => {
+      if (this.status && total > 1) this.status.textContent = `Loading ${Math.round(done / total * 100)}%`;
+    };
+    const loader = new GLTFLoader(manager);
+    loader.load(url, gltf => this.ready(gltf), e => {
+      if (this.status && e.total && url.endsWith('.glb')) this.status.textContent = `Loading ${Math.round(e.loaded / e.total * 100)}%`;
     }, err => {
       console.error(err);
       this.el.classList.remove('sv-loading');
@@ -98,7 +166,9 @@ class Viewer {
     });
   }
 
-  ready(ship) {
+  ready(gltf) {
+    const ship = gltf.scene;
+    if (this.status) this.status.textContent = 'Preparing';
     // Stand the ship on the floor, centred, nose towards +Z (the exporter's "front").
     const box = new THREE.Box3().setFromObject(ship), size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
     ship.position.set(-centre.x, -box.min.y, -centre.z);
@@ -111,35 +181,44 @@ class Viewer {
     // The game's lights come in as real lights; tone them down so they read as glow, not as floodlights.
     ship.traverse(o => { if (o.isLight) o.intensity *= 0.35; });
 
-    // Lighting: a soft key from the front above, mint and purple rims from behind.
-    this.scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1c33, 1.1));
+    // Lighting: a soft key from the front above, a fill, and a faint mint and purple edge from behind.
+    this.scene.add(new THREE.HemisphereLight(0xe6ebff, 0x1a1c30, 1.0));
     const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(4, 9, 7);
-    const mint = new THREE.DirectionalLight(MINT, 1.1); mint.position.set(-8, 3, -6);
-    const purple = new THREE.DirectionalLight(PURPLE, 1.1); purple.position.set(8, 3, -6);
-    this.scene.add(key, mint, purple);
+    const fill = new THREE.DirectionalLight(0xdfe4ff, 0.6); fill.position.set(-6, 3, 5);
+    const mint = new THREE.DirectionalLight(MINT, 0.2); mint.position.set(-8, 3, -6);
+    const purple = new THREE.DirectionalLight(PURPLE, 0.2); purple.position.set(8, 3, -6);
+    this.scene.add(key, fill, mint, purple);
 
     this.scene.add(this.floor(), this.shadow(size));
     this.scene.fog = new THREE.Fog(NAVY, this.radius * 3, this.radius * 9);
 
-    // Line drawing of the ship (also the reveal): every hard edge, mint at the tail to purple at the nose.
-    this.lines = new THREE.Group();
-    this.lineMaterial = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: { uA: { value: MINT }, uB: { value: PURPLE }, uSpan: { value: new THREE.Vector2(...this.span) }, uOpacity: { value: 1 } },
-      vertexShader: 'varying float vZ; void main(){ vec4 w = modelMatrix * vec4(position,1.); vZ = w.z; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform vec3 uA; uniform vec3 uB; uniform vec2 uSpan; uniform float uOpacity; varying float vZ; void main(){ float t = clamp((vZ-uSpan.x)/(uSpan.y-uSpan.x),0.,1.); gl_FragColor = vec4(mix(uA,uB,t), uOpacity); }',
-    });
+    // Meshes, split into armor (the exporter names those meshes "armor:<material>") and the rest.
+    const json = gltf.parser.json;
+    const meshName = o => {
+      const a = gltf.parser.associations.get(o);
+      return a && a.meshes !== undefined ? json.meshes[a.meshes]?.name || '' : '';
+    };
     this.meshes = [];
+    const armor = [];
     ship.traverse(o => {
       if (!o.isMesh) return;
       this.meshes.push(o);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), this.lineMaterial);
-      edges.matrixAutoUpdate = false;
-      edges.matrix.copy(o.matrixWorld);
-      this.lines.add(edges);
+      let isArmor = meshName(o).startsWith('armor:');
+      for (let p = o; !isArmor && p; p = p.parent) isArmor = (p.name || '').startsWith('armor:');
+      if (isArmor) armor.push(o);
     });
-    this.lines.visible = false;
-    this.scene.add(this.lines);
+
+    // Blueprint layer: every mesh as a flat dark silhouette, and the armor hull as one line drawing on top.
+    this.ghostMaterial = new THREE.MeshBasicMaterial({ color: 0x151833, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [this.ghostPlane] });
+    this.ghosts = new THREE.Group();
+    for (const o of this.meshes) {
+      const g = new THREE.Mesh(o.geometry, this.ghostMaterial);
+      g.matrixAutoUpdate = false;
+      g.matrix.copy(o.matrixWorld);
+      this.ghosts.add(g);
+    }
+    this.lines = this.hullLines(armor.length ? armor : this.meshes);
+    this.scene.add(this.ghosts, this.lines);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
@@ -151,29 +230,64 @@ class Viewer {
     this.controls.addEventListener('start', () => { this.controls.autoRotate = false; });
     this.home();
 
-    this.el.querySelector('.sv-poster')?.remove();
-    this.status?.remove();
-    this.el.prepend(this.renderer.domElement);
-    this.el.append(this.toolbar());
-    this.el.classList.remove('sv-loading');
-    this.el.classList.add('sv-ready');
-    this.el.removeAttribute('aria-busy');
-
-    // Phones: the inline viewer doesn't take touches (the page keeps scrolling); a tap opens it full screen.
-    if (coarse()) {
-      this.controls.enabled = false;
-      const hint = document.createElement('button');
-      hint.type = 'button'; hint.className = 'sv-tap'; hint.textContent = 'Tap to explore';
-      hint.addEventListener('click', () => this.expand(true));
-      this.el.append(hint);
-    }
-
     new ResizeObserver(() => this.resize()).observe(this.el);
     new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; }).observe(this.el);
     this.visible = true;
+
+    // Set the reveal's starting state, compile every shader for it, and only then show the canvas: the reveal's
+    // clock starts with the first frame on screen, so none of it plays behind the loading button.
+    this.setReveal(calm() || FREEZE >= 1 ? null : 0);
+    this.el.prepend(this.renderer.domElement);
     this.resize();
-    this.reveal();
-    this.renderer.setAnimationLoop(() => this.frame());
+    const show = () => {
+      this.status?.remove();
+      this.el.append(this.toolbar());
+      this.el.classList.remove('sv-loading');
+      this.el.classList.add('sv-ready');
+      this.el.removeAttribute('aria-busy');
+      if (coarse()) {
+        this.controls.enabled = false;
+        const hint = document.createElement('button');
+        hint.type = 'button'; hint.className = 'sv-tap'; hint.textContent = 'Tap to explore';
+        hint.addEventListener('click', () => this.expand(true));
+        this.el.append(hint);
+      }
+      this.time = 0;
+      this.clock.start();
+      this.renderer.setAnimationLoop(() => this.frame());
+    };
+    (this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve()).then(show, show);
+  }
+
+  // One line drawing for the hull: the armor meshes merged in world space (positions only), so the shared faces
+  // between blocks vanish and only edges where the surface really turns are drawn. Coloured mint at the tail to
+  // purple at the nose.
+  hullLines(meshes) {
+    const parts = [];
+    for (const o of meshes) {
+      const src = o.geometry, pos = src.attributes.position, idx = src.index;
+      const count = idx ? idx.count : pos.count, out = new Float32Array(count * 3), v = new THREE.Vector3();
+      for (let i = 0; i < count; i++) {
+        const k = idx ? idx.getX(i) : i;
+        v.set(pos.getX(k), pos.getY(k), pos.getZ(k)).applyMatrix4(o.matrixWorld);
+        out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+      parts.push(g);
+    }
+    const merged = mergeGeometries(parts);
+    const edges = hullEdges(merged.attributes.position.array, 30);
+    merged.dispose(); parts.forEach(g => g.dispose());
+    const p = edges.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
+    const [z0, z1] = this.span;
+    for (let i = 0; i < p.count; i++) {
+      c.copy(MINT).lerp(PURPLE, THREE.MathUtils.clamp((p.getZ(i) - z0) / (z1 - z0), 0, 1));
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+    }
+    edges.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, clippingPlanes: [this.ghostPlane] });
+    return new THREE.LineSegments(edges, this.lineMaterial);
   }
 
   // The floor: a 1 m grid (5 m lines stronger) in the blueprint's blue, fading out with distance.
@@ -186,10 +300,9 @@ class Viewer {
       fragmentShader: `uniform vec3 uColor; uniform float uFade; varying vec3 vW;
         float grid(float s, float w){ vec2 c = vW.xz / s; vec2 d = fwidth(c); vec2 g = abs(fract(c - .5) - .5) / d; return 1. - min(min(g.x, g.y) / w, 1.); }
         void main(){ float fade = 1. - smoothstep(uFade * .15, uFade, length(vW.xz));
-          float a = max(grid(1., 1.) * .10, grid(5., 1.2) * .22) * fade;
+          float a = max(grid(1., 1.) * .09, grid(5., 1.2) * .2) * fade;
           gl_FragColor = vec4(uColor, a); }`,
     });
-    m.extensions = { derivatives: true };
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m);
     plane.rotation.x = -Math.PI / 2;
     plane.renderOrder = -1;
@@ -217,30 +330,33 @@ class Viewer {
     this.controls.update();
   }
 
-  // Lines first, then the ship fills in behind a plane swept from tail to nose, then the lines fade away.
-  reveal() {
-    if (calm()) return;
-    const [z0, z1] = this.span;
-    this.meshes.forEach(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.clippingPlanes = [this.sweep]; m.needsUpdate = true; }));
-    this.lines.visible = true;
-    this.anim = { t0: this.clock.getElapsedTime(), z0, z1 };
-    this.sweep.constant = z0;
+  // Reveal progress k (0 = all line drawing, 1 = all ship), or null for the finished ship with no reveal parts.
+  setReveal(k) {
+    const on = k !== null && k < 1;
+    if (on !== this.revealing) {
+      this.revealing = on;
+      for (const o of this.meshes) for (const m of materialsOf(o)) { m.clippingPlanes = on ? [this.solidPlane] : null; m.needsUpdate = true; }
+    }
+    if (on) {
+      const [z0, z1] = this.span, z = z0 - 0.05 + (z1 - z0 + 0.1) * k;
+      this.solidPlane.constant = z;     // solid where z <= sweep
+      this.ghostPlane.constant = -z;    // drawing where z >= sweep
+    }
+    this.ghosts.visible = on || !!this.lineMode;
+    this.lines.visible = on || !!this.lineMode;
+    if (this.lineMode) { this.ghostPlane.constant = Infinity; }
   }
 
   frame() {
-    if (!this.visible) return;
-    const t = this.clock.getElapsedTime();
-    if (this.anim) {
-      const k = (t - this.anim.t0 - 0.35) / 1.4;              // 0.35 s of lines alone, then a 1.4 s sweep
-      const e = k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(1 - k, 3);
-      this.sweep.constant = this.anim.z0 + (this.anim.z1 - this.anim.z0 + 0.5) * e;
-      if (!this.lineMode) this.lineMaterial.uniforms.uOpacity.value = k < 1 ? 1 : Math.max(0, 1 - (k - 1) * 3);
-      if (k >= 1.35) {
-        this.meshes.forEach(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.clippingPlanes = null; m.needsUpdate = true; }));
-        this.lines.visible = !!this.lineMode;
-        this.lineMaterial.uniforms.uOpacity.value = 1;
-        this.anim = null;
-      }
+    if (!this.visible) { this.clock.getDelta(); return; }
+    // At most 1/30 s per frame, so a slow frame (shader warm-up, a busy page) can't skip the reveal.
+    const dt = Math.min(this.clock.getDelta(), 1 / 30);
+    if (this.revealing && FREEZE >= 0 && FREEZE < 1) this.setReveal(FREEZE);
+    else if (this.revealing) {
+      this.time += dt;
+      const k = Math.max(0, (this.time - HOLD) / SWEEP);
+      const e = k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // ease in and out
+      this.setReveal(k >= 1 ? null : e);
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
@@ -270,9 +386,11 @@ class Viewer {
     add('lines', 'Line drawing', b => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
-      this.meshes.forEach(o => { o.visible = !this.lineMode; });
-      this.lines.visible = this.lineMode || !!this.anim;
-      this.lineMaterial.uniforms.uOpacity.value = 1;
+      if (this.lineMode && this.revealing) this.setReveal(null);   // skip the rest of the reveal
+      this.revealing = false;
+      for (const o of this.meshes) o.visible = !this.lineMode;
+      this.ghostPlane.constant = Infinity;
+      this.ghosts.visible = this.lines.visible = this.lineMode;
     }, false);
     this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
     return bar;
