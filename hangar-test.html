@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Avaru Racing — Hangar test</title>
+<link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/ship-viewer.css">
+<style>
+body{margin:0;background:#14152A;color:#ECEDF7;font-family:Inter,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:56px 40px 96px;display:flex;flex-direction:column;gap:40px}
+.tag{margin:0;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#BC77FF}
+h1,h2{margin:0;font-family:Michroma,sans-serif;font-weight:400}
+h1{font-size:36px}h2{font-size:28px;letter-spacing:.04em}
+p{margin:0;color:#B8BBD6;line-height:1.6}
+section{display:flex;flex-direction:column;gap:14px}
+@media (max-width:720px){main{padding:32px 16px 64px}h1{font-size:26px}}
+</style>
+<script type="importmap">{ "imports": { "three": "./assets/three/three.module.js", "three/addons/": "./assets/three/addons/" } }</script>
+</head>
+<body>
+<main>
+<div style="display:flex;flex-direction:column;gap:12px">
+<p class="tag">Test page · not linked from the site</p>
+<h1>Hangar viewer</h1>
+<p>Drag to turn, scroll or pinch to zoom. The buttons in the corner reset the view, switch to the line drawing, and go full screen.</p>
+</div>
+<section>
+<p class="tag">Atmospheric Sprinter</p><h2>EKA</h2>
+<div class="sv" data-model="assets/ships/models/eka.glb" data-name="Eka"><button type="button" class="sv-load">Load 3D model</button></div>
+</section>
+<section>
+<p class="tag">Light Atmo Smuggler</p><h2>AERES</h2>
+<div class="sv" data-model="assets/ships/models/aeres.glb" data-name="Aeres"><button type="button" class="sv-load">Load 3D model</button></div>
+</section>
+</main>
+<script type="module">
+import { mountAll } from './assets/ship-viewer.js';
+mountAll();
+// ?auto loads every ship straight away; ?auto=eka just that one (for checking the page).
+const auto = new URLSearchParams(location.search).get('auto');
+if (auto !== null) document.querySelectorAll('.sv').forEach(v => { if (!auto || v.dataset.name.toLowerCase() === auto) v.querySelector('.sv-load')?.click(); });
+</script>
+</body>
+</html>
