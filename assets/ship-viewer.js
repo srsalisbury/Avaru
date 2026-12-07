@@ -1,7 +1,7 @@
 // Avaru ship viewer: a ship in the drafting room. Navy space, a 1 m blueprint grid on the floor that fades into
-// the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal: the hull drawn as
-// see-through line drawing made the way the blueprints are (outline, block edges, steps and creases, never the
-// seams between armor blocks), then the ship filling in from tail to nose.
+// the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal in see-through line
+// drawings made the way the blueprints are (outline, block edges, steps and creases, never the seams between
+// armor blocks): the functional blocks drawn, then coloured, then the armor drawn over them, then coloured.
 //
 // Markup (nothing loads until the button is pressed):
 //   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka">
@@ -15,9 +15,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
-const HOLD = 0.9, SWEEP = 2.6;   // seconds: line drawing alone, then the tail-to-nose fill
-// For checking the reveal: ?svfreeze=0.4 holds it at that point (0 = all line drawing, 1 = skip to the end).
-const FREEZE = parseFloat(new URLSearchParams(location.search).get('svfreeze'));
+// The reveal, [start, length] in seconds: functional blocks drawn, then coloured, then the armor drawn over them,
+// then coloured.
+const STAGES = [[0.3, 1.4], [1.3, 1.5], [2.6, 1.4], [3.8, 1.6]];
+// For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
+// line drawing.
+const QUERY = new URLSearchParams(location.search);
+const FREEZE = parseFloat(QUERY.get('svfreeze')), LINES = QUERY.has('svlines');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const phone = () => coarse() && Math.min(screen.width, screen.height) < 820;
@@ -73,9 +77,10 @@ class Viewer {
     this.scene.environment = this.studio();
     this.camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 1000);
     this.clock = new THREE.Clock(false);
-    // The fill shows on the tail side of the sweep, the line drawing on the nose side.
-    this.solidPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-    this.ghostPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    // During the reveal, colour shows on the tail side of these (one for functional blocks, one for armor).
+    this.blockPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    this.armorPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    this.lineF = this.solidF = this.lineA = this.solidA = 0;
     const url = (phone() && el.dataset.light) || el.dataset.model;
     this.load(url);
   }
@@ -126,6 +131,10 @@ class Viewer {
     this.size = size;
     this.radius = size.length() / 2;
     this.span = [-size.z / 2, size.z / 2];
+    // Near and far planes fitted to the ship, for depth precision in the line drawing.
+    this.camera.near = this.radius * 0.05;
+    this.camera.far = this.radius * 20;
+    this.camera.updateProjectionMatrix();
 
     // The game's lights come in as real lights; tone them down so they read as glow, not as floodlights.
     ship.traverse(o => { if (o.isLight) o.intensity *= 0.35; });
@@ -141,21 +150,28 @@ class Viewer {
     this.scene.add(this.floor(), this.shadow(size));
     this.scene.fog = new THREE.Fog(NAVY, this.radius * 3, this.radius * 9);
 
+    // Armor (the exporter names its meshes "armor:<material>", its materials "Armor_...") and functional blocks.
+    const json = gltf.parser.json;
+    const meshName = o => {
+      for (let p = o; p; p = p.parent) {
+        const a = gltf.parser.associations.get(p);
+        if (a && a.meshes !== undefined) return json.meshes[a.meshes]?.name || '';
+      }
+      return '';
+    };
     this.meshes = [];
-    ship.traverse(o => { if (o.isMesh) this.meshes.push(o); });
-
-    // The unrevealed part of the ship is see-through: drawn into the depth buffer only, so it hides the finished
-    // part behind it and the background shows instead. The line drawing goes over it (edgePass).
-    this.ghostMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, clippingPlanes: [this.ghostPlane] });
-    this.ghosts = new THREE.Group();
-    for (const o of this.meshes) {
-      const g = new THREE.Mesh(o.geometry, this.ghostMaterial);
-      g.matrixAutoUpdate = false;
-      g.matrix.copy(o.matrixWorld);
-      this.ghosts.add(g);
-    }
-    this.scene.add(this.ghosts);
-    this.edgePass(ship, gltf);
+    this.armorMeshes = new Set();
+    this.armorMaterials = new Set();
+    ship.traverse(o => {
+      if (!o.isMesh) return;
+      this.meshes.push(o);
+      const mats = materialsOf(o);
+      if (meshName(o).startsWith('armor:') || mats.every(m => (m.name || '').startsWith('Armor_'))) {
+        this.armorMeshes.add(o);
+        mats.forEach(m => this.armorMaterials.add(m));
+      }
+    });
+    this.edgePass(ship);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
@@ -189,12 +205,13 @@ class Viewer {
         hint.addEventListener('click', () => this.expand(true));
         this.el.append(hint);
       }
+      if (LINES) this.el.querySelector('.sv-tool-lines').click();
       this.time = 0;
       this.clock.start();
       this.renderer.setAnimationLoop(() => this.frame());
     };
     // The line passes' shaders compile on their first use: run them once here, while the button still covers it.
-    const warm = () => { this.sweepT = this.sweepT ?? 0; this.drawEdges(); show(); };
+    const warm = () => { this.drawEdges(); show(); };
     (this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve()).then(warm, warm);
   }
 
@@ -204,18 +221,11 @@ class Viewer {
   // outline (heavier), a change of region or a step in depth of 4 cm or more, or a crease where the surface turns
   // by more than 6 degrees (fine). Flat seams between blocks have the same direction on both sides, so they draw
   // nothing; shallow slopes meeting do. Lines are mint at the tail to purple at the nose.
-  edgePass(ship, gltf) {
+  // Armor and functional blocks are two separate drawings, so the blocks' lines show through the armor's: the
+  // line drawing is see-through, though a surface's own far side stays hidden.
+  edgePass(ship) {
     const root = ship.children.length === 1 ? ship.children[0] : ship;
     const blockOf = o => { while (o.parent && o.parent !== root) o = o.parent; return o; };
-    const json = gltf.parser.json;
-    const meshName = o => {
-      for (let p = o; p; p = p.parent) {
-        const a = gltf.parser.associations.get(p);
-        if (a && a.meshes !== undefined) return json.meshes[a.meshes]?.name || '';
-      }
-      return '';
-    };
-    const isArmor = (m, o) => (m.name || '').startsWith('Armor_') || meshName(o).startsWith('armor:');
     // Stickers, lettering and buttons are printed on surfaces, not shape: left out, so the surface under them shows.
     const printed = m => /^Atlas(Font|Button|Decal_Stickers)/.test(m.name || '');
     // Cut-out materials (glass frames, trims) keep their holes.
@@ -255,141 +265,182 @@ class Viewer {
     };
 
     const span = { value: new THREE.Vector2(this.span[0], this.span[1]) };
+    // How far along the ship (0 tail, 1 nose) each drawing reaches during the reveal.
+    this.limitBlocks = { value: 2 };
+    this.limitArmor = { value: 2 };
     const vertexShader = `uniform vec2 uSpan; varying vec3 vN; varying float vT; varying vec2 vUv;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x);
         vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
-    const head = `varying vec3 vN; varying float vT; varying vec2 vUv;
+    const head = `uniform float uLimit; varying vec3 vN; varying float vT; varying vec2 vUv;
       #ifdef CUT
       uniform sampler2D uMap; uniform float uCut;
       #endif
       `;
-    const discardCut = '\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
-    const material = (m, fragment, uniforms) => new THREE.ShaderMaterial({
-      vertexShader, fragmentShader: head + fragment.replace('CUT;', discardCut), side: THREE.DoubleSide,
+    const clip = '\nif (vT > uLimit) discard;\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
+    // Faces of different blocks lying in one plane would fight pixel by pixel, which draws as noise; a fixed tiny
+    // depth offset per region makes the same one win everywhere.
+    const material = (m, armor, offset, fragment, uniforms) => new THREE.ShaderMaterial({
+      vertexShader, fragmentShader: head + fragment.replace('CLIP;', clip), side: THREE.DoubleSide,
       defines: cut(m) ? { CUT: '' } : {},
-      uniforms: { uSpan: span, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
+      polygonOffset: offset > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -offset,
+      uniforms: { uSpan: span, uLimit: armor ? this.limitArmor : this.limitBlocks, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
     });
-    const regionIds = new Map(), idMaterials = new Map(), normalMaterials = new Map();
-    const idMaterial = (m, o) => {
-      const region = isArmor(m, o) ? 'armor' : `${blockOf(o).id}:${colourGroup(m)}`;
+    const regionIds = new Map(), cache = new Map();
+    const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+    const regionOf = (m, o, armor) => {
+      const region = armor ? 'armor' : `${blockOf(o).id}:${colourGroup(m)}`;
       if (!regionIds.has(region)) regionIds.set(region, regionIds.size);
-      const key = cut(m) ? `${region}|${m.uuid}` : region;
-      if (!idMaterials.has(key)) {
-        const id = regionIds.get(region);
-        idMaterials.set(key, material(m, 'uniform vec3 uId; void main() { CUT; gl_FragColor = vec4(uId, 1.); }',
-          { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) } }));
-      }
-      return idMaterials.get(key);
+      return regionIds.get(region);
     };
-    const normalMaterial = m => {
-      const key = cut(m) ? m.uuid : '';
-      if (!normalMaterials.has(key))
-        normalMaterials.set(key, material(m, 'void main() { CUT; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, clamp(vT, 0., 1.)); }'));
-      return normalMaterials.get(key);
+    const idMaterial = (m, o, armor) => {
+      const id = regionOf(m, o, armor), offset = armor ? 0 : id % 8;
+      return cached(`id|${id}|${cut(m) ? m.uuid : ''}`, () => material(m, armor, offset, 'uniform vec3 uId; void main() { CLIP; gl_FragColor = vec4(uId, 1.); }',
+        { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) } }));
+    };
+    const normalMaterial = (m, o, armor) => {
+      const id = regionOf(m, o, armor), offset = armor ? 0 : id % 8;
+      return cached(`n|${armor}|${offset}|${cut(m) ? m.uuid : ''}`, () => material(m, armor, offset,
+        'void main() { CLIP; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, clamp(vT, 0., 1.)); }'));
     };
     const hidden = new THREE.MeshBasicMaterial({ visible: false });
 
-    this.edgeScene = new THREE.Scene();
+    this.blockScene = new THREE.Scene();
+    this.armorScene = new THREE.Scene();
     for (const o of this.meshes) {
       const mats = materialsOf(o);
       if (mats.every(printed)) continue;
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m)); return Array.isArray(o.material) ? list : list[0]; };
+      const armor = this.armorMeshes.has(o);
+      const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m, o, armor)); return Array.isArray(o.material) ? list : list[0]; };
       const e = new THREE.Mesh(o.geometry);
       e.matrixAutoUpdate = false;
       e.matrix.copy(o.matrixWorld);
-      e.userData.id = pick(m => idMaterial(m, o));
+      e.userData.id = pick(idMaterial);
       e.userData.normal = pick(normalMaterial);
-      this.edgeScene.add(e);
+      (armor ? this.armorScene : this.blockScene).add(e);
     }
 
-    // Finds the lines in the off-screen images and draws them over the frame.
+    // Finds the lines in the off-screen images (into a buffer), then draws them over the frame without the specks.
     const srgb = c => new THREE.Vector3(...Object.values(c.getRGB({}, THREE.SRGBColorSpace)));
-    this.edgeQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      transparent: true, depthTest: false, depthWrite: false,
-      uniforms: {
-        tId: { value: null }, tNrm: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() },
-        uNear: { value: 0.1 }, uFar: { value: 1000 }, uScale: { value: 1 }, uPx: { value: 0.001 }, uSweep: { value: 0 },
-        uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
-      },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D tId, tNrm, tDepth; uniform vec2 uTexel; uniform float uNear, uFar, uPx, uSweep, uScale;
-        uniform vec3 uTail, uNose; varying vec2 vUv;
-        bool on(vec2 p) { return texture2D(tId, p).a > .5; }
-        float dist(vec2 p) { float d = texture2D(tDepth, p).x; return uNear * uFar / (uFar - (uFar - uNear) * d); }
-        // 0 nothing, 1 crease, 2 region change or depth step, 3 outline.
-        float kind(vec2 a, vec2 b) {
-          vec4 ia = texture2D(tId, a), ib = texture2D(tId, b);
-          bool oa = ia.a > .5, ob = ib.a > .5;
-          if (!oa && !ob) return 0.;
-          if (oa != ob) return 3.;
-          if (any(greaterThan(abs(ia.rgb - ib.rgb), vec3(.5 / 255.)))) return 2.;
-          float za = dist(a), zb = dist(b);
-          if (abs(za - zb) > max(.04, za * uPx * 4.)) return 2.;
-          vec3 na = texture2D(tNrm, a).xyz * 2. - 1., nb = texture2D(tNrm, b).xyz * 2. - 1.;
-          if (dot(normalize(na), normalize(nb)) < ${Math.cos(6 * Math.PI / 180).toFixed(6)}) return 1.;
-          return 0.;
+    const quad = (fragmentShader, uniforms, blend) => {
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        transparent: blend, blending: blend ? THREE.NormalBlending : THREE.NoBlending, depthTest: false, depthWrite: false, uniforms, fragmentShader,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      }));
+      q.frustumCulled = false;
+      const s = new THREE.Scene();
+      s.add(q);
+      return s;
+    };
+    this.edgeUniforms = {
+      tIdF: { value: null }, tNF: { value: null }, tDF: { value: null }, tIdA: { value: null }, tNA: { value: null }, tDA: { value: null },
+      uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uScale: { value: 1 },
+      uSolidF: { value: 0 }, uSolidA: { value: 0 }, uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
+    };
+    this.edgeScene = quad(`uniform sampler2D tIdF, tNF, tDF, tIdA, tNA, tDA; uniform vec2 uTexel;
+      uniform float uNear, uFar, uScale, uSolidF, uSolidA; uniform vec3 uTail, uNose; varying vec2 vUv;
+      float zOf(float d) { return uNear * uFar / (uFar - (uFar - uNear) * d); }
+      bool on(sampler2D tI, vec2 p) { return texture2D(tI, p).a > .5; }
+      // Between pixels a and a + o: 0 nothing, 1 crease, 2 region change or depth step, 3 outline.
+      float kind(sampler2D tI, sampler2D tN, sampler2D tD, vec2 a, vec2 o) {
+        vec2 b = a + o;
+        vec4 ia = texture2D(tI, a), ib = texture2D(tI, b);
+        bool oa = ia.a > .5, ob = ib.a > .5;
+        if (!oa && !ob) return 0.;
+        if (oa != ob) return 3.;
+        if (any(greaterThan(abs(ia.rgb - ib.rgb), vec3(.5 / 255.)))) return 2.;
+        // A step in depth. Stored depth changes evenly across a flat face, however steeply it is seen, so a jump
+        // only counts if it is out of line with the slope on both sides of it.
+        float da = texture2D(tD, a).x, db = texture2D(tD, b).x, e = abs(db - da);
+        if (on(tI, a - o)) e = min(e, abs(db - 2. * da + texture2D(tD, a - o).x));
+        if (on(tI, b + o)) e = min(e, abs(da - 2. * db + texture2D(tD, b + o).x));
+        float z = zOf(da);
+        if (e * z * z * (uFar - uNear) / (uNear * uFar) > .04) return 2.;
+        vec3 na = texture2D(tN, a).xyz * 2. - 1., nb = texture2D(tN, b).xyz * 2. - 1.;
+        if (dot(normalize(na), normalize(nb)) < ${Math.cos(6 * Math.PI / 180).toFixed(6)}) return 1.;
+        return 0.;
+      }
+      // As on the blueprints: creases 1 px (one side of the edge), steps 2 px (both sides), the outline 3 px (one
+      // more outside). s: the pixel of the surface the line belongs to.
+      float edge(sampler2D tI, sampler2D tN, sampler2D tD, vec2 x, vec2 y, out vec2 s) {
+        float k = max(kind(tI, tN, tD, vUv, x), kind(tI, tN, tD, vUv, y));
+        float back = max(kind(tI, tN, tD, vUv, -x), kind(tI, tN, tD, vUv, -y));
+        if (back >= 2.) k = max(k, back);
+        bool here = on(tI, vUv);
+        if (k < 3. && !here && (on(tI, vUv + 2. * x) || on(tI, vUv - 2. * x) || on(tI, vUv + 2. * y) || on(tI, vUv - 2. * y)
+            || on(tI, vUv + x + y) || on(tI, vUv - x - y) || on(tI, vUv + x - y) || on(tI, vUv - x + y))) k = 3.;
+        s = vUv;
+        if (k > 0. && !here) {
+          vec2 c[8]; c[0] = x; c[1] = -x; c[2] = y; c[3] = -y; c[4] = 2. * x; c[5] = -2. * x; c[6] = 2. * y; c[7] = -2. * y;
+          for (int i = 0; i < 8; i++) if (on(tI, vUv + c[i])) { s = vUv + c[i]; break; }
         }
-        void main() {
-          vec2 x = vec2(uTexel.x, 0.) * uScale, y = vec2(0., uTexel.y) * uScale;
-          // As on the blueprints: creases 1 px (one side of the edge), steps 2 px (both sides), the outline 3 px
-          // (one more outside the ship).
-          float k = max(kind(vUv, vUv + x), kind(vUv, vUv + y));
-          float back = max(kind(vUv, vUv - x), kind(vUv, vUv - y));
-          if (back >= 2.) k = max(k, back);
-          bool here = on(vUv);
-          if (k < 3. && !here && (on(vUv + 2. * x) || on(vUv - 2. * x) || on(vUv + 2. * y) || on(vUv - 2. * y)
-              || on(vUv + x + y) || on(vUv - x - y) || on(vUv + x - y) || on(vUv - x + y))) k = 3.;
-          if (k == 0.) discard;
-          // The surface the line belongs to: this pixel's, or for an outline outside the ship, the nearest inside.
-          vec2 s = vUv;
-          if (!here) {
-            vec2 c[8]; c[0] = x; c[1] = -x; c[2] = y; c[3] = -y; c[4] = 2. * x; c[5] = -2. * x; c[6] = 2. * y; c[7] = -2. * y;
-            for (int i = 0; i < 8; i++) if (on(vUv + c[i])) { s = vUv + c[i]; break; }
-          }
-          float t = texture2D(tNrm, s).a;
-          if (t < uSweep) discard;   // that part is already filled in
-          gl_FragColor = vec4(mix(uTail, uNose, t), k == 3. ? 1. : k == 2. ? .85 : .6);
-        }`,
-    }));
-    this.edgeQuad.frustumCulled = false;
-    this.quadScene = new THREE.Scene();
-    this.quadScene.add(this.edgeQuad);
+        return k;
+      }
+      vec4 ink(float k, float t) { return vec4(mix(uTail, uNose, t), k == 3. ? 1. : k == 2. ? .85 : .6); }
+      void main() {
+        vec2 x = vec2(uTexel.x, 0.) * uScale, y = vec2(0., uTexel.y) * uScale, s;
+        // Armor lines on top, except behind a block standing in front of the hull; only where not yet coloured.
+        float k = edge(tIdA, tNA, tDA, x, y, s), t = texture2D(tNA, s).a;
+        if (k > 0. && t > uSolidA && !(on(tIdF, vUv) && zOf(texture2D(tDF, vUv).x) < zOf(texture2D(tDA, s).x) - .02)) { gl_FragColor = ink(k, t); return; }
+        k = edge(tIdF, tNF, tDF, x, y, s); t = texture2D(tNF, s).a;
+        if (k > 0. && t > uSolidF) { gl_FragColor = ink(k, t); return; }
+        gl_FragColor = vec4(0.);
+      }`, this.edgeUniforms, false);
+    // Clean-up: a line pixel with fewer than four others near it is a speck (a sliver between blocks), not a line.
+    this.inkUniforms = { tInk: { value: null }, uTexel: this.edgeUniforms.uTexel, uScale: this.edgeUniforms.uScale };
+    this.inkScene = quad(`uniform sampler2D tInk; uniform vec2 uTexel; uniform float uScale; varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(tInk, vUv);
+        if (c.a == 0.) discard;
+        float n = 0.;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++)
+          if (texture2D(tInk, vUv + vec2(float(i), float(j)) * uTexel * uScale).a > 0.) n += 1.;
+        if (n < 5.) discard;
+        gl_FragColor = c;
+      }`, this.inkUniforms, true);
     this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
 
   // Off-screen images at the canvas's own resolution (remade when it changes size).
   edgeTargets() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (this.idTarget && this.idTarget.width === size.x && this.idTarget.height === size.y) return;
-    if (this.idTarget) { this.idTarget.depthTexture.dispose(); this.idTarget.dispose(); this.normalTarget.dispose(); }
+    if (this.targets && this.targets.ink.width === size.x && this.targets.ink.height === size.y) return;
+    if (this.targets) for (const t of Object.values(this.targets)) { t.depthTexture?.dispose(); t.dispose(); }
     const opts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
-    this.idTarget = new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y) });
-    this.normalTarget = new THREE.WebGLRenderTarget(size.x, size.y, opts);
-    const u = this.edgeQuad.material.uniforms;
-    u.tId.value = this.idTarget.texture;
-    u.tDepth.value = this.idTarget.depthTexture;
-    u.tNrm.value = this.normalTarget.texture;
+    const target = depth => new THREE.WebGLRenderTarget(size.x, size.y, depth ? { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y) } : opts);
+    this.targets = { idF: target(true), nF: target(false), idA: target(true), nA: target(false), ink: target(false) };
+    const u = this.edgeUniforms, t = this.targets;
+    u.tIdF.value = t.idF.texture; u.tDF.value = t.idF.depthTexture; u.tNF.value = t.nF.texture;
+    u.tIdA.value = t.idA.texture; u.tDA.value = t.idA.depthTexture; u.tNA.value = t.nA.texture;
+    this.inkUniforms.tInk.value = t.ink.texture;
     u.uTexel.value.set(1 / size.x, 1 / size.y);
     // Lines keep their width in CSS pixels on high-density screens.
     u.uScale.value = Math.max(1, Math.round(this.renderer.getPixelRatio()));
-    u.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / size.y * u.uScale.value;
   }
 
   drawEdges() {
     this.edgeTargets();
-    const r = this.renderer, u = this.edgeQuad.material.uniforms;
-    const use = key => { for (const e of this.edgeScene.children) e.material = e.userData[key]; };
+    const r = this.renderer, u = this.edgeUniforms, t = this.targets;
+    const pass = (scene, key, target) => {
+      for (const e of scene.children) e.material = e.userData[key];
+      r.setRenderTarget(target);
+      r.render(scene, this.camera);
+    };
     r.setClearColor(0x000000, 0);
-    use('id'); r.setRenderTarget(this.idTarget); r.render(this.edgeScene, this.camera);
-    use('normal'); r.setRenderTarget(this.normalTarget); r.render(this.edgeScene, this.camera);
-    r.setRenderTarget(null);
-    r.setClearColor(NAVY, 1);
+    this.limitBlocks.value = this.lineMode ? 2 : this.lineF;
+    this.limitArmor.value = this.lineMode ? 2 : this.lineA;
+    pass(this.blockScene, 'id', t.idF); pass(this.blockScene, 'normal', t.nF);
+    pass(this.armorScene, 'id', t.idA); pass(this.armorScene, 'normal', t.nA);
     u.uNear.value = this.camera.near;
     u.uFar.value = this.camera.far;
-    u.uSweep.value = this.lineMode ? -1 : this.sweepT;
+    u.uSolidF.value = this.lineMode ? -1 : this.solidF;
+    u.uSolidA.value = this.lineMode ? -1 : this.solidA;
+    r.setRenderTarget(t.ink);
+    r.render(this.edgeScene, this.quadCamera);
+    r.setRenderTarget(null);
+    r.setClearColor(NAVY, 1);
     r.autoClear = false;
-    r.render(this.quadScene, this.quadCamera);
+    r.render(this.inkScene, this.quadCamera);
     r.autoClear = true;
   }
 
@@ -433,33 +484,35 @@ class Viewer {
     this.controls.update();
   }
 
-  // Reveal progress k (0 = all line drawing, 1 = all ship), or null for the finished ship with no reveal parts.
-  setReveal(k) {
-    const on = k !== null && k < 1;
+  // The reveal at `time` seconds, or null for the finished ship with no reveal parts. Each stage sweeps from tail
+  // to nose: the functional blocks' lines, their colour, the armor's lines, the armor's colour.
+  setReveal(time) {
+    const on = time !== null && time < STAGES[3][0] + STAGES[3][1];
     if (on !== this.revealing) {
       this.revealing = on;
-      for (const o of this.meshes) for (const m of materialsOf(o)) { m.clippingPlanes = on ? [this.solidPlane] : null; m.needsUpdate = true; }
+      for (const o of this.meshes) for (const m of materialsOf(o)) {
+        m.clippingPlanes = on ? [this.armorMaterials.has(m) ? this.armorPlane : this.blockPlane] : null;
+        m.needsUpdate = true;
+      }
     }
-    if (on) {
-      const [z0, z1] = this.span, z = z0 - 0.05 + (z1 - z0 + 0.1) * k;
-      this.solidPlane.constant = z;     // solid where z <= sweep
-      this.ghostPlane.constant = -z;    // drawing where z >= sweep
-      this.sweepT = (z - z0) / (z1 - z0);
-    }
-    this.ghosts.visible = on || !!this.lineMode;
-    if (this.lineMode) { this.ghostPlane.constant = Infinity; }
+    if (!on) return;
+    const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    // 0 = the tail, 1 = the nose, with a little to spare at both ends.
+    [this.lineF, this.solidF, this.lineA, this.solidA] = STAGES.map(([start, length]) =>
+      -0.02 + 1.04 * ease(THREE.MathUtils.clamp((time - start) / length, 0, 1)));
+    const z = t => this.span[0] + (this.span[1] - this.span[0]) * t;
+    this.blockPlane.constant = z(this.solidF);   // colour where z <= sweep
+    this.armorPlane.constant = z(this.solidA);
   }
 
   frame() {
     if (!this.visible) { this.clock.getDelta(); return; }
     // At most 1/30 s per frame, so a slow frame (shader warm-up, a busy page) can't skip the reveal.
     const dt = Math.min(this.clock.getDelta(), 1 / 30);
-    if (this.revealing && FREEZE >= 0 && FREEZE < 1) this.setReveal(FREEZE);
-    else if (this.revealing) {
+    if (this.revealing) {
       this.time += dt;
-      const k = Math.max(0, (this.time - HOLD) / SWEEP);
-      const e = k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // ease in and out
-      this.setReveal(k >= 1 ? null : e);
+      const end = STAGES[3][0] + STAGES[3][1];
+      this.setReveal(FREEZE >= 0 && FREEZE < 1 ? FREEZE * end : this.time);
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
@@ -490,11 +543,8 @@ class Viewer {
     add('lines', 'Line drawing', b => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
-      if (this.lineMode && this.revealing) this.setReveal(null);   // skip the rest of the reveal
-      this.revealing = false;
+      if (this.revealing) this.setReveal(null);   // skip the rest of the reveal
       for (const o of this.meshes) o.visible = !this.lineMode;
-      this.ghostPlane.constant = Infinity;
-      this.ghosts.visible = this.lineMode;
     }, false);
     this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
     return bar;
