@@ -559,10 +559,11 @@ class Viewer {
 
     const span = { value: new THREE.Vector2(this.span[0], this.span[1]) };
     // aDraw: when the hull's lines reach this point (sketchOrder); the functional blocks have none (0).
-    const vertexShader = `uniform vec2 uSpan; attribute float aDraw; varying vec3 vN; varying float vT, vDraw; varying vec2 vUv;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.); vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x); vDraw = aDraw;
-        vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
-    const head = `varying vec3 vN; varying float vT, vDraw; varying vec2 vUv;
+    // vZ: distance in front of the camera, for the depth image (exact per pixel, unlike some phones' depth buffers).
+    const vertexShader = `uniform vec2 uSpan; attribute float aDraw; varying vec3 vN; varying float vT, vDraw, vZ; varying vec2 vUv;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.), e = viewMatrix * w; vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x); vDraw = aDraw;
+        vZ = -e.z; vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * e; }`;
+    const head = `varying vec3 vN; varying float vT, vDraw, vZ; varying vec2 vUv;
       #ifdef CUT
       uniform sampler2D uMap; uniform float uCut;
       #endif
@@ -596,6 +597,18 @@ class Viewer {
       return cached(`n|${offset}|${cut(m) ? m.uuid : ''}`, () => material(m, offset,
         'void main() { CLIP; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, clamp(vT, 0., 1.)); }'));
     };
+    // Depth: the distance from the camera, from near (0) to far (1), packed into all four 8-bit channels (32 bits).
+    // Hardware depth buffers are too coarse on some phones (Android and iPhone GPUs) and the step test drew stripes.
+    const near = { value: 0.1 }, far = { value: 1000 };
+    this.depthRange = { near, far };
+    const depthMaterial = (m, o) => {
+      const offset = offsetOf(m, o);
+      return cached(`d|${offset}|${cut(m) ? m.uuid : ''}`, () => material(m, offset,
+        `#include <packing>
+        uniform float uNear, uFar;
+        void main() { CLIP; gl_FragColor = packDepthToRGBA(clamp((vZ - uNear) / (uFar - uNear), 0., .9999)); }`,
+        { uNear: near, uFar: far }));
+    };
     const hidden = new THREE.MeshBasicMaterial({ visible: false });
 
     this.blockScene = new THREE.Scene();
@@ -621,6 +634,7 @@ class Viewer {
       e.matrix.copy(o.matrixWorld);
       e.userData.id = pick(idMaterial);
       e.userData.normal = pick(normalMaterial);
+      e.userData.depth = pick(depthMaterial);
       (this.hullMeshes.has(o) ? this.hullScene : this.blockScene).add(e);
     }
 
@@ -638,12 +652,13 @@ class Viewer {
     };
     this.edgeUniforms = {
       tIdF: { value: null }, tNF: { value: null }, tDF: { value: null }, tIdA: { value: null }, tNA: { value: null }, tDA: { value: null },
-      uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uScale: { value: 1 },
+      uTexel: { value: new THREE.Vector2() }, uNear: this.depthRange.near, uFar: this.depthRange.far, uScale: { value: 1 },
       uSolidF: { value: 0 }, uSolidA: { value: 0 }, uDrawF: { value: 0 }, uDrawA: { value: 0 }, uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
     };
     this.edgeScene = quad(`uniform sampler2D tIdF, tNF, tDF, tIdA, tNA, tDA; uniform vec2 uTexel;
       uniform float uNear, uFar, uScale, uSolidF, uSolidA, uDrawF, uDrawA; uniform vec3 uTail, uNose; varying vec2 vUv;
-      float zOf(float d) { return uNear * uFar / (uFar - (uFar - uNear) * d); }
+      #include <packing>
+      float zOf(sampler2D t, vec2 p) { return uNear + (uFar - uNear) * unpackRGBAToDepth(texture2D(t, p)); }
       bool on(sampler2D tI, vec2 p) { return texture2D(tI, p).a > .25; }
       // Between pixels a and a + o: 0 nothing, 1 crease, 2 region change or depth step, 3 outline.
       float kind(sampler2D tI, sampler2D tN, sampler2D tD, vec2 a, vec2 o) {
@@ -653,13 +668,13 @@ class Viewer {
         if (!oa && !ob) return 0.;
         if (oa != ob) return 3.;
         if (any(greaterThan(abs(ia.rgb - ib.rgb), vec3(.5 / 255.)))) return 2.;
-        // A step in depth. Stored depth changes evenly across a flat face, however steeply it is seen, so a jump
-        // only counts if it is out of line with the slope on both sides of it.
-        float da = texture2D(tD, a).x, db = texture2D(tD, b).x, e = abs(db - da);
-        if (on(tI, a - o)) e = min(e, abs(db - 2. * da + texture2D(tD, a - o).x));
-        if (on(tI, b + o)) e = min(e, abs(da - 2. * db + texture2D(tD, b + o).x));
-        float z = zOf(da);
-        if (e * z * z * (uFar - uNear) / (uNear * uFar) > .04) return 2.;
+        // A step in depth. 1 / distance changes evenly across a flat face on screen, however steeply it is seen, so
+        // a jump only counts if it is out of line with the slope on both sides of it (then times distance squared
+        // is the step in metres).
+        float za = zOf(tD, a), wa = 1. / za, wb = 1. / zOf(tD, b), e = abs(wb - wa);
+        if (on(tI, a - o)) e = min(e, abs(wb - 2. * wa + 1. / zOf(tD, a - o)));
+        if (on(tI, b + o)) e = min(e, abs(wa - 2. * wb + 1. / zOf(tD, b + o)));
+        if (e * za * za > .04) return 2.;
         vec3 na = texture2D(tN, a).xyz * 2. - 1., nb = texture2D(tN, b).xyz * 2. - 1.;
         if (dot(normalize(na), normalize(nb)) < ${Math.cos(6 * Math.PI / 180).toFixed(6)}) return 1.;
         return 0.;
@@ -693,7 +708,7 @@ class Viewer {
         vec4 c = vec4(0.);
         // Hull lines on top, except behind a block standing in front of the hull; only where not yet coloured.
         float k = edge(tIdA, tNA, tDA, x, y, s), t = texture2D(tNA, s).a;
-        if (k > 0. && t > uSolidA && !(on(tIdF, vUv) && zOf(texture2D(tDF, vUv).x) < zOf(texture2D(tDA, s).x) - .02))
+        if (k > 0. && t > uSolidA && !(on(tIdF, vUv) && zOf(tDF, vUv) < zOf(tDA, s) - .02))
           c = ink(k, t, texture2D(tIdA, s).a, uDrawA);
         if (c.a == 0.) {
           k = edge(tIdF, tNF, tDF, x, y, s); t = texture2D(tNF, s).a;
@@ -739,18 +754,16 @@ class Viewer {
   edgeTargets() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     if (this.targets && this.targets.ink.width === size.x && this.targets.ink.height === size.y) return;
-    if (this.targets) for (const t of Object.values(this.targets)) { t.depthTexture?.dispose(); t.dispose(); }
+    if (this.targets) for (const t of Object.values(this.targets)) t.dispose();
     const opts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
-    // Depth as 32-bit float: the default (24-bit) comes out coarser on some phones (iPhones), and the step test
-    // then draws stripes across flat panels.
-    const target = depth => new THREE.WebGLRenderTarget(size.x, size.y, depth ? { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.FloatType) } : opts);
-    this.targets = { idF: target(true), nF: target(false), idA: target(true), nA: target(false), ink: target(false),
-      blockColour: new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, type: THREE.HalfFloatType }), blockAlpha: target(false) };
+    const target = () => new THREE.WebGLRenderTarget(size.x, size.y, opts);
+    this.targets = { idF: target(), nF: target(), dF: target(), idA: target(), nA: target(), dA: target(), ink: target(),
+      blockColour: new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, type: THREE.HalfFloatType }), blockAlpha: target() };
     this.assemblyUniforms.tColour.value = this.targets.blockColour.texture;
     this.assemblyUniforms.tAlpha.value = this.targets.blockAlpha.texture;
     const u = this.edgeUniforms, t = this.targets;
-    u.tIdF.value = t.idF.texture; u.tDF.value = t.idF.depthTexture; u.tNF.value = t.nF.texture;
-    u.tIdA.value = t.idA.texture; u.tDA.value = t.idA.depthTexture; u.tNA.value = t.nA.texture;
+    u.tIdF.value = t.idF.texture; u.tDF.value = t.dF.texture; u.tNF.value = t.nF.texture;
+    u.tIdA.value = t.idA.texture; u.tDA.value = t.dA.texture; u.tNA.value = t.nA.texture;
     this.inkUniforms.tInk.value = t.ink.texture;
     u.uTexel.value.set(1 / size.x, 1 / size.y);
     // Lines keep their width in CSS pixels on high-density screens.
@@ -765,11 +778,11 @@ class Viewer {
       r.setRenderTarget(target);
       r.render(scene, this.camera);
     };
-    r.setClearColor(0x000000, 0);
-    pass(this.blockScene, 'id', t.idF); pass(this.blockScene, 'normal', t.nF);
-    pass(this.hullScene, 'id', t.idA); pass(this.hullScene, 'normal', t.nA);
     u.uNear.value = this.camera.near;
     u.uFar.value = this.camera.far;
+    r.setClearColor(0x000000, 0);
+    pass(this.blockScene, 'id', t.idF); pass(this.blockScene, 'normal', t.nF); pass(this.blockScene, 'depth', t.dF);
+    pass(this.hullScene, 'id', t.idA); pass(this.hullScene, 'normal', t.nA); pass(this.hullScene, 'depth', t.dA);
     u.uDrawF.value = this.lineMode ? 2 : -1;   // the functional blocks' lines only show in the line drawing
     u.uDrawA.value = this.lineMode ? 2 : this.lineA;
     u.uSolidF.value = -1;
