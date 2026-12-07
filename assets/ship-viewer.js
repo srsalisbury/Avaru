@@ -613,7 +613,9 @@ class Viewer {
     if (this.targets && this.targets.ink.width === size.x && this.targets.ink.height === size.y) return;
     if (this.targets) for (const t of Object.values(this.targets)) { t.depthTexture?.dispose(); t.dispose(); }
     const opts = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
-    const target = depth => new THREE.WebGLRenderTarget(size.x, size.y, depth ? { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y) } : opts);
+    // Depth as 32-bit float: the default (24-bit) comes out coarser on some phones (iPhones), and the step test
+    // then draws stripes across flat panels.
+    const target = depth => new THREE.WebGLRenderTarget(size.x, size.y, depth ? { ...opts, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.FloatType) } : opts);
     this.targets = { idF: target(true), nF: target(false), idA: target(true), nA: target(false), ink: target(false),
       blockColour: new THREE.WebGLRenderTarget(size.x, size.y, { ...opts, type: THREE.HalfFloatType }), blockAlpha: target(false) };
     this.assemblyUniforms.tColour.value = this.targets.blockColour.texture;
