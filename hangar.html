@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/ship-viewer.css">
+<link rel="stylesheet" href="assets/ship-viewer.css?v=2">
 <style>
 html,body{height:100%}
 body{margin:0;background:#0C0D1D;color:#ECEDF7;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -39,7 +39,7 @@ header a{color:#ECEDF7;text-decoration:none}
 <a class="hg-back" id="hg-back" href="fleet.html">← Fleet</a>
 </header>
 <script type="module">
-import { mountAll } from './assets/ship-viewer.js';
+import { mountAll } from './assets/ship-viewer.js?v=2';
 // The ships with a hangar: hangar.html?ship=eka
 const SHIPS = {
   eka: { name: 'EKA', tag: 'Atmospheric Sprinter', model: 'assets/ships/models/eka/scene.gltf', light: 'assets/ships/models/eka.glb', lightBytes: 5740784 },

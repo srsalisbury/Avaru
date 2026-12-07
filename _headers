@@ -1,0 +1,5 @@
+# Cloudflare Pages response headers.
+# The 3D viewer changes often: browsers check for a newer copy every time (a quick "not modified" when unchanged)
+# instead of reusing a cached one for hours. hangar.html also asks for them with a ?v= version.
+/assets/ship-viewer.*
+  Cache-Control: no-cache
