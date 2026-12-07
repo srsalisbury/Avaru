@@ -15,12 +15,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
-// The reveal, [start, length] in seconds: functional blocks drawn, then coloured, then the armor drawn over them,
-// then coloured.
-const STAGES = [[0.3, 1.4], [1.3, 1.5], [2.6, 1.4], [3.8, 1.6]];
+// The reveal, [start, length] in seconds: functional blocks sketched, then coloured, then the hull (armor and
+// decorative blocks) sketched over them, then coloured.
+const STAGES = [[0.2, 1.8], [1.7, 1.5], [3.0, 1.8], [4.5, 1.6]];
 // For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
 // line drawing.
 const QUERY = new URLSearchParams(location.search);
+// Block types drawn and coloured first; every other block reveals with the armor.
+const FUNCTIONAL = /thruster|gyro|batter|cockpit/i;
 const FREEZE = parseFloat(QUERY.get('svfreeze')), LINES = QUERY.has('svlines');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = () => matchMedia('(pointer: coarse)').matches;
@@ -77,9 +79,9 @@ class Viewer {
     this.scene.environment = this.studio();
     this.camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 1000);
     this.clock = new THREE.Clock(false);
-    // During the reveal, colour shows on the tail side of these (one for functional blocks, one for armor).
+    // During the reveal, colour shows on the tail side of these (one for functional blocks, one for the hull).
     this.blockPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-    this.armorPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    this.hullPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
     this.lineF = this.solidF = this.lineA = this.solidA = 0;
     const url = (phone() && el.dataset.light) || el.dataset.model;
     this.load(url);
@@ -150,7 +152,9 @@ class Viewer {
     this.scene.add(this.floor(), this.shadow(size));
     this.scene.fog = new THREE.Fog(NAVY, this.radius * 3, this.radius * 9);
 
-    // Armor (the exporter names its meshes "armor:<material>", its materials "Armor_...") and functional blocks.
+    // Two layers: the functional blocks (thrusters, gyroscopes, batteries, cockpits) and the hull: armor (the
+    // exporter names its meshes "armor:<material>", its materials "Armor_...") plus every decorative block.
+    // Each block is a node under the model's root, named after its type (subparts too: "Gyroscope50_..._S2").
     const json = gltf.parser.json;
     const meshName = o => {
       for (let p = o; p; p = p.parent) {
@@ -159,19 +163,31 @@ class Viewer {
       }
       return '';
     };
+    const root = ship.children.length === 1 ? ship.children[0] : ship;
+    this.blockOf = o => { while (o.parent && o.parent !== root) o = o.parent; return o; };
     this.meshes = [];
     this.armorMeshes = new Set();
-    this.armorMaterials = new Set();
-    ship.traverse(o => {
-      if (!o.isMesh) return;
-      this.meshes.push(o);
+    this.hullMeshes = new Set();
+    this.hullMaterials = new Set();
+    const copies = new Map();   // a material shared with functional blocks gets its own copy on the hull
+    const blockMaterials = new Set();
+    ship.traverse(o => { if (o.isMesh) this.meshes.push(o); });
+    for (const o of this.meshes) {
       const mats = materialsOf(o);
-      if (meshName(o).startsWith('armor:') || mats.every(m => (m.name || '').startsWith('Armor_'))) {
-        this.armorMeshes.add(o);
-        mats.forEach(m => this.armorMaterials.add(m));
-      }
-    });
-    this.edgePass(ship);
+      if (meshName(o).startsWith('armor:') || mats.every(m => (m.name || '').startsWith('Armor_'))) this.armorMeshes.add(o);
+      if (this.armorMeshes.has(o) || !FUNCTIONAL.test(this.blockOf(o).name || '')) this.hullMeshes.add(o);
+      else mats.forEach(m => blockMaterials.add(m));
+    }
+    for (const o of this.hullMeshes) {
+      const swap = m => {
+        if (!blockMaterials.has(m)) return m;
+        if (!copies.has(m)) copies.set(m, m.clone());
+        return copies.get(m);
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+      materialsOf(o).forEach(m => this.hullMaterials.add(m));
+    }
+    this.edgePass();
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
@@ -221,11 +237,13 @@ class Viewer {
   // outline (heavier), a change of region or a step in depth of 4 cm or more, or a crease where the surface turns
   // by more than 6 degrees (fine). Flat seams between blocks have the same direction on both sides, so they draw
   // nothing; shallow slopes meeting do. Lines are mint at the tail to purple at the nose.
-  // Armor and functional blocks are two separate drawings, so the blocks' lines show through the armor's: the
-  // line drawing is see-through, though a surface's own far side stays hidden.
-  edgePass(ship) {
-    const root = ship.children.length === 1 ? ship.children[0] : ship;
-    const blockOf = o => { while (o.parent && o.parent !== root) o = o.parent; return o; };
+  // The functional blocks and the hull are two separate drawings, so the blocks' lines show through the hull's:
+  // the line drawing is see-through, though a surface's own far side stays hidden.
+  // During the reveal the lines sketch in rather than sweep: each surface gets a "drawn by" value (mostly its
+  // place along the ship, broken up by soft 3D noise and a little per block), and lines fade in as the stage
+  // passes it.
+  edgePass() {
+    const blockOf = this.blockOf;
     // Stickers, lettering and buttons are printed on surfaces, not shape: left out, so the surface under them shows.
     const printed = m => /^Atlas(Font|Button|Decal_Stickers)/.test(m.name || '');
     // Cut-out materials (glass frames, trims) keep their holes.
@@ -265,59 +283,67 @@ class Viewer {
     };
 
     const span = { value: new THREE.Vector2(this.span[0], this.span[1]) };
-    // How far along the ship (0 tail, 1 nose) each drawing reaches during the reveal.
-    this.limitBlocks = { value: 2 };
-    this.limitArmor = { value: 2 };
-    const vertexShader = `uniform vec2 uSpan; varying vec3 vN; varying float vT; varying vec2 vUv;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.); vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x);
+    const scale = { value: 1 / (this.radius * 0.18) };   // noise features about a fifth of the ship across
+    const vertexShader = `uniform vec2 uSpan; varying vec3 vN, vW; varying float vT; varying vec2 vUv;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x);
         vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
-    const head = `uniform float uLimit; varying vec3 vN; varying float vT; varying vec2 vUv;
+    const head = `varying vec3 vN, vW; varying float vT; varying vec2 vUv;
       #ifdef CUT
       uniform sampler2D uMap; uniform float uCut;
       #endif
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float noise(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+      }
       `;
-    const clip = '\nif (vT > uLimit) discard;\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
+    const clip = '\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
     // Faces of different blocks lying in one plane would fight pixel by pixel, which draws as noise; a fixed tiny
     // depth offset per region makes the same one win everywhere.
-    const material = (m, armor, offset, fragment, uniforms) => new THREE.ShaderMaterial({
+    const material = (m, offset, fragment, uniforms) => new THREE.ShaderMaterial({
       vertexShader, fragmentShader: head + fragment.replace('CLIP;', clip), side: THREE.DoubleSide,
       defines: cut(m) ? { CUT: '' } : {},
       polygonOffset: offset > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -offset,
-      uniforms: { uSpan: span, uLimit: armor ? this.limitArmor : this.limitBlocks, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
+      uniforms: { uSpan: span, uScale: scale, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
     });
     const regionIds = new Map(), cache = new Map();
     const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
-    const regionOf = (m, o, armor) => {
-      const region = armor ? 'armor' : `${blockOf(o).id}:${colourGroup(m)}`;
+    const regionOf = (m, o) => {
+      const region = this.armorMeshes.has(o) ? 'armor' : `${blockOf(o).id}:${colourGroup(m)}`;
       if (!regionIds.has(region)) regionIds.set(region, regionIds.size);
       return regionIds.get(region);
     };
-    const idMaterial = (m, o, armor) => {
-      const id = regionOf(m, o, armor), offset = armor ? 0 : id % 8;
-      return cached(`id|${id}|${cut(m) ? m.uuid : ''}`, () => material(m, armor, offset, 'uniform vec3 uId; void main() { CLIP; gl_FragColor = vec4(uId, 1.); }',
-        { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) } }));
+    const offsetOf = (m, o) => this.armorMeshes.has(o) ? 0 : regionOf(m, o) % 8;
+    // Region id in rgb; alpha 0.5 to 1 is the "drawn by" value (0 to 1), so any drawn pixel has alpha over 0.25.
+    const idMaterial = (m, o) => {
+      const id = regionOf(m, o), seed = (Math.sin((blockOf(o).id + 1) * 12.9898) * 43758.5453) % 1;
+      return cached(`id|${id}|${cut(m) ? m.uuid : ''}`, () => material(m, offsetOf(m, o),
+        `uniform vec3 uId; uniform float uSeed, uScale; void main() { CLIP;
+          vec3 p = vW * uScale; float n = .65 * noise(p) + .35 * noise(p * 2.7 + 17.);
+          gl_FragColor = vec4(uId, .5 + .5 * clamp(.5 * vT + .35 * n + .15 * uSeed, 0., 1.)); }`,
+        { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) }, uSeed: { value: Math.abs(seed) } }));
     };
-    const normalMaterial = (m, o, armor) => {
-      const id = regionOf(m, o, armor), offset = armor ? 0 : id % 8;
-      return cached(`n|${armor}|${offset}|${cut(m) ? m.uuid : ''}`, () => material(m, armor, offset,
+    const normalMaterial = (m, o) => {
+      const offset = offsetOf(m, o);
+      return cached(`n|${offset}|${cut(m) ? m.uuid : ''}`, () => material(m, offset,
         'void main() { CLIP; vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, clamp(vT, 0., 1.)); }'));
     };
     const hidden = new THREE.MeshBasicMaterial({ visible: false });
 
     this.blockScene = new THREE.Scene();
-    this.armorScene = new THREE.Scene();
+    this.hullScene = new THREE.Scene();
     for (const o of this.meshes) {
       const mats = materialsOf(o);
       if (mats.every(printed)) continue;
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      const armor = this.armorMeshes.has(o);
-      const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m, o, armor)); return Array.isArray(o.material) ? list : list[0]; };
+      const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m, o)); return Array.isArray(o.material) ? list : list[0]; };
       const e = new THREE.Mesh(o.geometry);
       e.matrixAutoUpdate = false;
       e.matrix.copy(o.matrixWorld);
       e.userData.id = pick(idMaterial);
       e.userData.normal = pick(normalMaterial);
-      (armor ? this.armorScene : this.blockScene).add(e);
+      (this.hullMeshes.has(o) ? this.hullScene : this.blockScene).add(e);
     }
 
     // Finds the lines in the off-screen images (into a buffer), then draws them over the frame without the specks.
@@ -335,17 +361,17 @@ class Viewer {
     this.edgeUniforms = {
       tIdF: { value: null }, tNF: { value: null }, tDF: { value: null }, tIdA: { value: null }, tNA: { value: null }, tDA: { value: null },
       uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uScale: { value: 1 },
-      uSolidF: { value: 0 }, uSolidA: { value: 0 }, uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
+      uSolidF: { value: 0 }, uSolidA: { value: 0 }, uDrawF: { value: 0 }, uDrawA: { value: 0 }, uTail: { value: srgb(MINT) }, uNose: { value: srgb(PURPLE) },
     };
     this.edgeScene = quad(`uniform sampler2D tIdF, tNF, tDF, tIdA, tNA, tDA; uniform vec2 uTexel;
-      uniform float uNear, uFar, uScale, uSolidF, uSolidA; uniform vec3 uTail, uNose; varying vec2 vUv;
+      uniform float uNear, uFar, uScale, uSolidF, uSolidA, uDrawF, uDrawA; uniform vec3 uTail, uNose; varying vec2 vUv;
       float zOf(float d) { return uNear * uFar / (uFar - (uFar - uNear) * d); }
-      bool on(sampler2D tI, vec2 p) { return texture2D(tI, p).a > .5; }
+      bool on(sampler2D tI, vec2 p) { return texture2D(tI, p).a > .25; }
       // Between pixels a and a + o: 0 nothing, 1 crease, 2 region change or depth step, 3 outline.
       float kind(sampler2D tI, sampler2D tN, sampler2D tD, vec2 a, vec2 o) {
         vec2 b = a + o;
         vec4 ia = texture2D(tI, a), ib = texture2D(tI, b);
-        bool oa = ia.a > .5, ob = ib.a > .5;
+        bool oa = ia.a > .25, ob = ib.a > .25;
         if (!oa && !ob) return 0.;
         if (oa != ob) return 3.;
         if (any(greaterThan(abs(ia.rgb - ib.rgb), vec3(.5 / 255.)))) return 2.;
@@ -376,15 +402,26 @@ class Viewer {
         }
         return k;
       }
-      vec4 ink(float k, float t) { return vec4(mix(uTail, uNose, t), k == 3. ? 1. : k == 2. ? .85 : .6); }
+      // A line's colour (mint at the tail to purple at the nose), its weight, and how far it has sketched in:
+      // it fades in as the stage passes its surface's "drawn by" value, with a brief brighter flash as it lands.
+      vec4 ink(float k, float t, float drawnBy, float draw) {
+        float r = (drawnBy - .5) * 2., d = draw - r;
+        float flash = 1. - smoothstep(0., .14, d);
+        vec3 c = mix(mix(uTail, uNose, t), vec3(1.), .55 * flash);
+        return vec4(c, (k == 3. ? 1. : k == 2. ? .85 : .6) * smoothstep(0., .1, d));
+      }
       void main() {
         vec2 x = vec2(uTexel.x, 0.) * uScale, y = vec2(0., uTexel.y) * uScale, s;
-        // Armor lines on top, except behind a block standing in front of the hull; only where not yet coloured.
+        vec4 c = vec4(0.);
+        // Hull lines on top, except behind a block standing in front of the hull; only where not yet coloured.
         float k = edge(tIdA, tNA, tDA, x, y, s), t = texture2D(tNA, s).a;
-        if (k > 0. && t > uSolidA && !(on(tIdF, vUv) && zOf(texture2D(tDF, vUv).x) < zOf(texture2D(tDA, s).x) - .02)) { gl_FragColor = ink(k, t); return; }
-        k = edge(tIdF, tNF, tDF, x, y, s); t = texture2D(tNF, s).a;
-        if (k > 0. && t > uSolidF) { gl_FragColor = ink(k, t); return; }
-        gl_FragColor = vec4(0.);
+        if (k > 0. && t > uSolidA && !(on(tIdF, vUv) && zOf(texture2D(tDF, vUv).x) < zOf(texture2D(tDA, s).x) - .02))
+          c = ink(k, t, texture2D(tIdA, s).a, uDrawA);
+        if (c.a == 0.) {
+          k = edge(tIdF, tNF, tDF, x, y, s); t = texture2D(tNF, s).a;
+          if (k > 0. && t > uSolidF) c = ink(k, t, texture2D(tIdF, s).a, uDrawF);
+        }
+        gl_FragColor = c;
       }`, this.edgeUniforms, false);
     // Clean-up: a line pixel with fewer than four others near it is a speck (a sliver between blocks), not a line.
     this.inkUniforms = { tInk: { value: null }, uTexel: this.edgeUniforms.uTexel, uScale: this.edgeUniforms.uScale };
@@ -427,12 +464,12 @@ class Viewer {
       r.render(scene, this.camera);
     };
     r.setClearColor(0x000000, 0);
-    this.limitBlocks.value = this.lineMode ? 2 : this.lineF;
-    this.limitArmor.value = this.lineMode ? 2 : this.lineA;
     pass(this.blockScene, 'id', t.idF); pass(this.blockScene, 'normal', t.nF);
-    pass(this.armorScene, 'id', t.idA); pass(this.armorScene, 'normal', t.nA);
+    pass(this.hullScene, 'id', t.idA); pass(this.hullScene, 'normal', t.nA);
     u.uNear.value = this.camera.near;
     u.uFar.value = this.camera.far;
+    u.uDrawF.value = this.lineMode ? 2 : this.lineF;
+    u.uDrawA.value = this.lineMode ? 2 : this.lineA;
     u.uSolidF.value = this.lineMode ? -1 : this.solidF;
     u.uSolidA.value = this.lineMode ? -1 : this.solidA;
     r.setRenderTarget(t.ink);
@@ -484,25 +521,31 @@ class Viewer {
     this.controls.update();
   }
 
-  // The reveal at `time` seconds, or null for the finished ship with no reveal parts. Each stage sweeps from tail
-  // to nose: the functional blocks' lines, their colour, the armor's lines, the armor's colour.
+  // The reveal at `time` seconds, or null for the finished ship with no reveal parts: the functional blocks'
+  // lines sketch in, their colour sweeps in from tail to nose, then the same for the hull (armor and decorative
+  // blocks).
   setReveal(time) {
     const on = time !== null && time < STAGES[3][0] + STAGES[3][1];
     if (on !== this.revealing) {
       this.revealing = on;
       for (const o of this.meshes) for (const m of materialsOf(o)) {
-        m.clippingPlanes = on ? [this.armorMaterials.has(m) ? this.armorPlane : this.blockPlane] : null;
+        m.clippingPlanes = on ? [this.hullMaterials.has(m) ? this.hullPlane : this.blockPlane] : null;
         m.needsUpdate = true;
       }
     }
     if (!on) return;
     const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-    // 0 = the tail, 1 = the nose, with a little to spare at both ends.
-    [this.lineF, this.solidF, this.lineA, this.solidA] = STAGES.map(([start, length]) =>
-      -0.02 + 1.04 * ease(THREE.MathUtils.clamp((time - start) / length, 0, 1)));
+    const k = ([start, length]) => THREE.MathUtils.clamp((time - start) / length, 0, 1);
+    // Sketching: how far the "drawn by" values (0 to 1) have been passed; steady, so it reads as hand drawing.
+    // (Most surfaces' values fall between about 0.1 and 0.9.)
+    this.lineF = 0.02 + 0.98 * k(STAGES[0]);
+    this.lineA = 0.02 + 0.98 * k(STAGES[2]);
+    // Colour: the sweep's place along the ship (0 = the tail, 1 = the nose, a little to spare at both ends).
+    this.solidF = -0.02 + 1.04 * ease(k(STAGES[1]));
+    this.solidA = -0.02 + 1.04 * ease(k(STAGES[3]));
     const z = t => this.span[0] + (this.span[1] - this.span[0]) * t;
     this.blockPlane.constant = z(this.solidF);   // colour where z <= sweep
-    this.armorPlane.constant = z(this.solidA);
+    this.hullPlane.constant = z(this.solidA);
   }
 
   frame() {
