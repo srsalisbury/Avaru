@@ -645,10 +645,10 @@ class Viewer {
       for (const m of this.hullMaterials) { m.clippingPlanes = on ? [this.hullPlane] : null; m.needsUpdate = true; }
     }
     const clamp = THREE.MathUtils.clamp;
-    // Slide: eases to a stop 12% short of home, hangs there for an instant (about 0.05 s, barely creeping), then
-    // is pulled in hard, accelerating, over the last 18% (about an eighth of a second).
-    const slide = p => p < 0.75 ? 0.87 * (1 - Math.pow(1 - p / 0.75, 3))
-      : p < 0.82 ? 0.87 + 0.01 * (p - 0.75) / 0.07
+    // Slide: eases to a stop 12% short of home, hangs there for a blink (about 0.02 s), then is pulled in hard,
+    // accelerating, over the last 18% (about an eighth of a second).
+    const slide = p => p < 0.79 ? 0.87 * (1 - Math.pow(1 - p / 0.79, 3))
+      : p < 0.82 ? 0.87 + 0.01 * (p - 0.79) / 0.03
       : 0.88 + 0.12 * Math.pow((p - 0.82) / 0.18, 3);
     for (const b of this.assembly) {
       const p = on ? clamp((time - b.start) / ASSEMBLE[4], 0, 1) : 1;
