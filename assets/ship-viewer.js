@@ -21,7 +21,7 @@ const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Colo
 // (tail first), random extra delay, each block's length. Then the hull (armor and decorative blocks) sketches in
 // over them, then colours in from tail to nose ([start, length]).
 const KINDS = [/cockpit/i, /batter/i, /gyro/i, /thruster/i];
-const ASSEMBLE = [0.2, 0.85, 0.3, 0.1, 0.6], HULL_LINES = [4.0, 1.8], HULL_COLOUR = [5.5, 1.6];
+const ASSEMBLE = [0.2, 0.85, 0.3, 0.1, 0.6], HULL_LINES = [4.0, 2.4], HULL_COLOUR = [5.9, 1.6];
 const REVEAL_END = HULL_COLOUR[0] + HULL_COLOUR[1];
 // For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
 // line drawing.
@@ -264,6 +264,7 @@ class Viewer {
       materialsOf(o).forEach(m => this.hullMaterials.add(m));
     }
     this.assembly = this.assemblyPlan(size);
+    this.sketch = this.sketchOrder(new THREE.Vector3(0, size.y * 0.5, this.span[0]));
     this.edgePass();
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -385,6 +386,127 @@ class Viewer {
     return list;
   }
 
+  // The order the hull's lines draw in during the reveal: like a pen, each line grows along its length, starting
+  // only when a line meeting its end has got there, from a point at the back. The lines are the hull's edges where
+  // the surface turns by more than 6 degrees or ends, joined across blocks wherever their corners meet; each
+  // corner gets its distance from the start along them. Points on curved or flat surfaces away from any line take
+  // the distance of the nearest line over the surface, and a part touching nothing starts when the front reaches
+  // it in the air (a little slower). Returns, per hull mesh, a 0 to 1 value per vertex.
+  sketchOrder(start) {
+    const nodeOf = new Map(), px = [], py = [], pz = [], meshNodes = new Map(), tri = [];
+    const v = new THREE.Vector3();
+    for (const o of this.hullMeshes) {
+      const p = o.geometry.attributes.position, nodes = new Int32Array(p.count);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        // Welded to the millimetre: corners of neighbouring blocks become one point.
+        const key = ((Math.round(v.x * 1000) + 32768) * 65536 + (Math.round(v.y * 1000) + 32768)) * 65536 + (Math.round(v.z * 1000) + 32768);
+        let n = nodeOf.get(key);
+        if (n === undefined) { n = px.length; nodeOf.set(key, n); px.push(v.x); py.push(v.y); pz.push(v.z); }
+        nodes[i] = n;
+      }
+      meshNodes.set(o, nodes);
+      const index = o.geometry.index, count = index ? index.count : p.count;
+      for (let i = 0; i + 2 < count; i += 3) {
+        const a = nodes[index ? index.getX(i) : i], b = nodes[index ? index.getX(i + 1) : i + 1], c = nodes[index ? index.getX(i + 2) : i + 2];
+        if (a !== b && b !== c && a !== c) tri.push(a, b, c);
+      }
+    }
+    const N = px.length, len = (a, b) => Math.hypot(px[a] - px[b], py[a] - py[b], pz[a] - pz[b]);
+
+    // Edges, with the first face's direction; an edge is a line if it ends the surface or the next face turns.
+    const edgeOf = new Map(), ea = [], eb = [], line = [], fnx = [], fny = [], fnz = [];
+    const crease = Math.cos(6 * Math.PI / 180);
+    for (let t = 0; t < tri.length; t += 3) {
+      const a = tri[t], b = tri[t + 1], c = tri[t + 2];
+      const ux = px[b] - px[a], uy = py[b] - py[a], uz = pz[b] - pz[a], wx = px[c] - px[a], wy = py[c] - py[a], wz = pz[c] - pz[a];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-12) continue;
+      nx /= l; ny /= l; nz /= l;
+      for (const [s, e] of [[a, b], [b, c], [c, a]]) {
+        const key = s < e ? s * N + e : e * N + s;
+        const k = edgeOf.get(key);
+        if (k === undefined) {
+          edgeOf.set(key, ea.length);
+          ea.push(s); eb.push(e); line.push(1); fnx.push(nx); fny.push(ny); fnz.push(nz);
+        } else if (line[k] === 1) line[k] = Math.abs(fnx[k] * nx + fny[k] * ny + fnz[k] * nz) < crease ? 2 : 0;
+        else if (line[k] === 0 && Math.abs(fnx[k] * nx + fny[k] * ny + fnz[k] * nz) < crease) line[k] = 2;
+      }
+    }
+    // line: 1 = one face only (the surface ends), 2 = a turn, 0 = flat or smooth.
+    const adjacency = only => {
+      const deg = new Int32Array(N + 1);
+      for (let k = 0; k < ea.length; k++) if (!only || line[k]) { deg[ea[k] + 1]++; deg[eb[k] + 1]++; }
+      for (let i = 0; i < N; i++) deg[i + 1] += deg[i];
+      const to = new Int32Array(deg[N]), w = new Float32Array(deg[N]), fill = deg.slice(0, N);
+      for (let k = 0; k < ea.length; k++) if (!only || line[k]) {
+        const d = len(ea[k], eb[k]);
+        to[fill[ea[k]]] = eb[k]; w[fill[ea[k]]++] = d;
+        to[fill[eb[k]]] = ea[k]; w[fill[eb[k]]++] = d;
+      }
+      return { start: deg, to, w };
+    };
+    const dist = new Float64Array(N).fill(Infinity);
+    const run = (g, seeds, fixed) => {
+      // Dijkstra with a binary heap of (distance, node), stale entries skipped.
+      const hd = [], hn = [];
+      const push = (d, n) => {
+        let i = hd.length; hd.push(d); hn.push(n);
+        while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; hn[i] = hn[p]; i = p; }
+        hd[i] = d; hn[i] = n;
+      };
+      const pop = () => {
+        const d = hd[0], n = hn[0], ld = hd.pop(), ln = hn.pop();
+        if (hd.length) {
+          let i = 0;
+          for (;;) {
+            let c = 2 * i + 1;
+            if (c >= hd.length) break;
+            if (c + 1 < hd.length && hd[c + 1] < hd[c]) c++;
+            if (hd[c] >= ld) break;
+            hd[i] = hd[c]; hn[i] = hn[c]; i = c;
+          }
+          hd[i] = ld; hn[i] = ln;
+        }
+        return [d, n];
+      };
+      for (const n of seeds) push(dist[n], n);
+      while (hd.length) {
+        const [d, n] = pop();
+        if (d > dist[n]) continue;
+        for (let j = g.start[n]; j < g.start[n + 1]; j++) {
+          const m = g.to[j], nd = d + g.w[j];
+          if (nd < dist[m] && !(fixed && fixed[m])) { dist[m] = nd; push(nd, m); }
+        }
+      }
+    };
+    const air = n => 1.4 * Math.hypot(px[n] - start.x, py[n] - start.y, pz[n] - start.z);
+    // Along the lines: each separate piece starts at its point nearest the start.
+    const lines = adjacency(true), onLine = new Uint8Array(N), parent = new Int32Array(N).map((_, i) => i);
+    const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    for (let k = 0; k < ea.length; k++) if (line[k]) { onLine[ea[k]] = onLine[eb[k]] = 1; parent[find(ea[k])] = find(eb[k]); }
+    const nearest = new Map();
+    for (let n = 0; n < N; n++) if (onLine[n]) {
+      const r = find(n), best = nearest.get(r);
+      if (best === undefined || air(n) < air(best)) nearest.set(r, n);
+    }
+    const seeds = [...nearest.values()];
+    let first = seeds[0];
+    for (const n of seeds) if (air(n) < air(first)) first = n;
+    for (const n of seeds) dist[n] = n === first ? 0 : air(n);
+    run(lines, seeds);
+    // Then over the surfaces, from the lines.
+    const lit = [];
+    for (let n = 0; n < N; n++) if (onLine[n] && isFinite(dist[n])) lit.push(n);
+    run(adjacency(false), lit, onLine);
+    let max = 0;
+    for (let n = 0; n < N; n++) { if (!isFinite(dist[n])) dist[n] = air(n); if (dist[n] > max) max = dist[n]; }
+    const out = new Map();
+    for (const [o, nodes] of meshNodes) out.set(o, Float32Array.from(nodes, n => dist[n] / (max || 1)));
+    return out;
+  }
+
   // The line drawing, found the way the blueprints find theirs: the ship is drawn off screen as flat region ids
   // (all armor one region, so paint and block seams draw nothing; every other block its own region, split by its
   // parts' colours), as depth and as surface direction, and a line goes wherever neighbouring pixels differ: the
@@ -393,9 +515,8 @@ class Viewer {
   // nothing; shallow slopes meeting do. Lines are mint at the tail to purple at the nose.
   // The functional blocks and the hull are two separate drawings, so the blocks' lines show through the hull's:
   // the line drawing is see-through, though a surface's own far side stays hidden.
-  // During the reveal the lines sketch in rather than sweep: each surface gets a "drawn by" value (mostly its
-  // place along the ship, broken up by soft 3D noise and a little per block), and lines fade in as the stage
-  // passes it.
+  // During the reveal the hull's lines draw in like a pen (sketchOrder): each surface point carries when the
+  // lines reach it, so a line grows along its length as the stage passes.
   edgePass() {
     const blockOf = this.blockOf;
     // Stickers, lettering and buttons are printed on surfaces, not shape: left out, so the surface under them shows.
@@ -437,20 +558,14 @@ class Viewer {
     };
 
     const span = { value: new THREE.Vector2(this.span[0], this.span[1]) };
-    const scale = { value: 1 / (this.radius * 0.18) };   // noise features about a fifth of the ship across
-    const vertexShader = `uniform vec2 uSpan; varying vec3 vN, vW; varying float vT; varying vec2 vUv;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x);
+    // aDraw: when the hull's lines reach this point (sketchOrder); the functional blocks have none (0).
+    const vertexShader = `uniform vec2 uSpan; attribute float aDraw; varying vec3 vN; varying float vT, vDraw; varying vec2 vUv;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vT = (w.z - uSpan.x) / (uSpan.y - uSpan.x); vDraw = aDraw;
         vN = normalize(normalMatrix * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
-    const head = `varying vec3 vN, vW; varying float vT; varying vec2 vUv;
+    const head = `varying vec3 vN; varying float vT, vDraw; varying vec2 vUv;
       #ifdef CUT
       uniform sampler2D uMap; uniform float uCut;
       #endif
-      float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      float noise(vec3 p) {
-        vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-      }
       `;
     const clip = '\n#ifdef CUT\n if (texture2D(uMap, vUv).a < uCut) discard;\n#endif\n';
     // Faces of different blocks lying in one plane would fight pixel by pixel, which draws as noise; a fixed tiny
@@ -459,7 +574,7 @@ class Viewer {
       vertexShader, fragmentShader: head + fragment.replace('CLIP;', clip), side: THREE.DoubleSide,
       defines: cut(m) ? { CUT: '' } : {},
       polygonOffset: offset > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -offset,
-      uniforms: { uSpan: span, uScale: scale, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
+      uniforms: { uSpan: span, uMap: { value: cut(m) ? m.map : null }, uCut: { value: m.alphaTest || 0 }, ...uniforms },
     });
     const regionIds = new Map(), cache = new Map();
     const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
@@ -471,12 +586,10 @@ class Viewer {
     const offsetOf = (m, o) => this.armorMeshes.has(o) ? 0 : regionOf(m, o) % 8;
     // Region id in rgb; alpha 0.5 to 1 is the "drawn by" value (0 to 1), so any drawn pixel has alpha over 0.25.
     const idMaterial = (m, o) => {
-      const id = regionOf(m, o), seed = (Math.sin((blockOf(o).id + 1) * 12.9898) * 43758.5453) % 1;
+      const id = regionOf(m, o);
       return cached(`id|${id}|${cut(m) ? m.uuid : ''}`, () => material(m, offsetOf(m, o),
-        `uniform vec3 uId; uniform float uSeed, uScale; void main() { CLIP;
-          vec3 p = vW * uScale; float n = .65 * noise(p) + .35 * noise(p * 2.7 + 17.);
-          gl_FragColor = vec4(uId, .5 + .5 * clamp(.5 * vT + .35 * n + .15 * uSeed, 0., 1.)); }`,
-        { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) }, uSeed: { value: Math.abs(seed) } }));
+        `uniform vec3 uId; void main() { CLIP; gl_FragColor = vec4(uId, .5 + .5 * clamp(vDraw, 0., 1.)); }`,
+        { uId: { value: new THREE.Vector3((id % 255 + 1) / 255, (Math.floor(id / 255) % 256) / 255, Math.floor(id / 65280) / 255) } }));
     };
     const normalMaterial = (m, o) => {
       const offset = offsetOf(m, o);
@@ -492,7 +605,18 @@ class Viewer {
       if (mats.every(printed)) continue;
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
       const pick = fn => { const list = mats.map(m => printed(m) ? hidden : fn(m, o)); return Array.isArray(o.material) ? list : list[0]; };
-      const e = new THREE.Mesh(o.geometry);
+      // Hull meshes get their own geometry (sharing the original's data) to carry when their lines draw in: one
+      // geometry can be used by several blocks, each at its own place in the order.
+      let g = o.geometry;
+      if (this.sketch.has(o)) {
+        g = new THREE.BufferGeometry();
+        g.index = o.geometry.index;
+        for (const [k, a] of Object.entries(o.geometry.attributes)) g.setAttribute(k, a);
+        g.groups = o.geometry.groups;
+        g.boundingSphere = o.geometry.boundingSphere;
+        g.setAttribute('aDraw', new THREE.BufferAttribute(this.sketch.get(o), 1));
+      }
+      const e = new THREE.Mesh(g);
       e.matrixAutoUpdate = false;
       e.matrix.copy(o.matrixWorld);
       e.userData.id = pick(idMaterial);
@@ -557,10 +681,10 @@ class Viewer {
         return k;
       }
       // A line's colour (mint at the tail to purple at the nose), its weight, and how far it has sketched in:
-      // it fades in as the stage passes its surface's "drawn by" value, with a brief brighter flash as it lands.
+      // it shows once the stage passes its point's "drawn by" value, white-hot at the pen's tip.
       vec4 ink(float k, float t, float drawnBy, float draw) {
         float r = (drawnBy - .5) * 2., d = draw - r;
-        float flash = 1. - smoothstep(0., .05, d);
+        float flash = 1. - smoothstep(0., .03, d);
         vec3 c = mix(mix(uTail, uNose, t), vec3(1.), .55 * flash);
         return vec4(c, (k == 3. ? 1. : k == 2. ? .85 : .6) * step(0., d));
       }
@@ -761,7 +885,7 @@ class Viewer {
     const k = ([start, length]) => clamp((time - start) / length, 0, 1);
     // Sketching: how far the "drawn by" values (0 to 1) have been passed; steady, so it reads as hand drawing.
     // (Most surfaces' values fall between about 0.1 and 0.9.)
-    this.lineA = 0.02 + 0.98 * k(HULL_LINES);
+    this.lineA = -0.01 + 1.02 * k(HULL_LINES);   // the pen's front, along the lines (0 = the start, 1 = the last)
     // Colour: the sweep's place along the ship (0 = the tail, 1 = the nose, a little to spare at both ends).
     this.solidA = -0.02 + 1.04 * ease(k(HULL_COLOUR));
     this.hullPlane.constant = this.span[0] + (this.span[1] - this.span[0]) * this.solidA;   // colour where z <= sweep
@@ -832,12 +956,15 @@ class Viewer {
       bar.append(b);
       return b;
     };
-    add('lines', 'Line drawing', b => {
+    // The wireframe switch: labelled, with an on/off switch, so it reads as a view to turn on and off.
+    const lines = add('lines', 'Wireframe view', b => {
       this.lineMode = !this.lineMode;
       b.setAttribute('aria-pressed', String(this.lineMode));
       if (this.revealing) this.setReveal(null);   // skip the rest of the reveal
       for (const o of this.meshes) o.visible = !this.lineMode;
     }, false);
+    lines.removeAttribute('title');
+    lines.insertAdjacentHTML('beforeend', '<span class="sv-tool-text">Wireframe</span><span class="sv-switch" aria-hidden="true"></span>');
     if (!this.page) this.fullButton = add('full', 'Full screen', () => this.expand(!this.el.classList.contains('sv-full')));
     return bar;
   }

@@ -23,9 +23,18 @@
 .sv-tool{display:grid;place-items:center;width:38px;height:38px;padding:0;color:#B8BBD6;background:rgba(12,13,29,.7);border:1px solid #3A3D63;border-radius:2px;cursor:pointer;transition:color .2s ease,border-color .2s ease;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .sv-tool:hover,.sv-tool:focus-visible{color:#51FFC9;border-color:#51FFC9;outline:none}
 .sv-tool[aria-pressed="true"]{color:#14152A;background:linear-gradient(100deg,#51FFC9,#BC77FF);border-color:transparent}
+/* The wireframe switch: icon, label and an on/off switch. */
+.sv-tool-lines,.sv-tool-lines[aria-pressed]{display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 14px;font-family:Tektur,Michroma,sans-serif;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#ECEDF7;background:rgba(12,13,29,.8);border-color:#7A7EA6}
+.sv-tool-lines:hover,.sv-tool-lines:focus-visible{color:#ECEDF7;border-color:#51FFC9;box-shadow:-6px 0 18px rgba(81,255,201,.18),6px 0 18px rgba(188,119,255,.18)}
+.sv-tool-lines svg{color:#51FFC9}
+.sv-switch{position:relative;width:30px;height:16px;margin-left:2px;border-radius:8px;background:#262948;box-shadow:inset 0 0 0 1px #3A3D63;transition:background .25s ease}
+.sv-switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#8B8FB5;transition:transform .25s cubic-bezier(.2,.7,.2,1),background .25s ease}
+.sv-tool-lines[aria-pressed="true"]{border-color:#51FFC9}
+.sv-tool-lines[aria-pressed="true"] .sv-switch{background:linear-gradient(90deg,#51FFC9,#BC77FF);box-shadow:none}
+.sv-tool-lines[aria-pressed="true"] .sv-switch::after{transform:translateX(14px);background:#14152A}
 .sv-full{position:fixed;inset:0;z-index:100;aspect-ratio:auto;border:0;border-radius:0}
 .sv-full .sv-tap{display:none}
 .sv-full .sv-tools{top:16px;bottom:auto;right:16px}
 html.sv-locked{overflow:hidden}
 @media (max-width:720px){.sv-tools{right:8px;bottom:8px}.sv-tool{width:44px;height:44px}}
-@media (prefers-reduced-motion:reduce){.sv-load,.sv-tap,.sv-tool,.sv-progress,.sv-progress-fill{transition:none}}
+@media (prefers-reduced-motion:reduce){.sv-load,.sv-tap,.sv-tool,.sv-progress,.sv-progress-fill,.sv-switch,.sv-switch::after{transition:none}}
