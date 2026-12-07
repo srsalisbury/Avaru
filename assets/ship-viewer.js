@@ -1,7 +1,8 @@
 // Avaru ship viewer: a ship in the drafting room. Navy space, a 1 m blueprint grid on the floor that fades into
 // the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal in see-through line
 // drawings made the way the blueprints are (outline, block edges, steps and creases, never the seams between
-// armor blocks): the functional blocks drawn, then coloured, then the armor drawn over them, then coloured.
+// armor blocks). On load the functional blocks assemble (fade in, slide and snap into place), then the hull is
+// sketched over them and coloured in.
 //
 // Markup (nothing loads until the button is pressed):
 //   <div class="sv" data-model="assets/ships/models/eka/scene.gltf" data-light="assets/ships/models/eka.glb" data-name="Eka">
@@ -15,13 +16,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const NAVY = 0x0C0D1D, MINT = new THREE.Color(0x51FFC9), PURPLE = new THREE.Color(0xBC77FF);
-// The reveal, [start, length] in seconds: functional blocks sketched, then coloured, then the hull (armor and
-// decorative blocks) sketched over them, then coloured.
-const STAGES = [[0.2, 1.8], [1.7, 1.5], [3.0, 1.8], [4.5, 1.6]];
+// The reveal, in seconds. First the functional blocks assemble: each fades in and slides into place, tail first
+// (ASSEMBLE: first start, spread of starts along the ship, random extra delay, each block's length). Then the
+// hull (armor and decorative blocks) sketches in over them, then colours in from tail to nose ([start, length]).
+const ASSEMBLE = [0.2, 1.1, 0.25, 0.7], HULL_LINES = [2.0, 1.8], HULL_COLOUR = [3.5, 1.6];
+const REVEAL_END = HULL_COLOUR[0] + HULL_COLOUR[1];
 // For checking: ?svfreeze=0.4 holds the reveal at that point (0 = the start, 1 = skip it); ?svlines opens in the
 // line drawing.
 const QUERY = new URLSearchParams(location.search);
-// Block types drawn and coloured first; every other block reveals with the armor.
+// Block types that assemble first; every other block reveals with the armor.
 const FUNCTIONAL = /thruster|gyro|batter|cockpit/i;
 // Orbit speed (OrbitControls units), and seconds untouched before the view drifts back home.
 const ORBIT = 0.5, SETTLE = 2.5;
@@ -81,10 +84,9 @@ class Viewer {
     this.scene.environment = this.studio();
     this.camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 1000);
     this.clock = new THREE.Clock(false);
-    // During the reveal, colour shows on the tail side of these (one for functional blocks, one for the hull).
-    this.blockPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    // During the reveal, the hull's colour shows on the tail side of this.
     this.hullPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-    this.lineF = this.solidF = this.lineA = this.solidA = 0;
+    this.lineA = this.solidA = 0;
     const url = (phone() && el.dataset.light) || el.dataset.model;
     this.load(url);
   }
@@ -189,6 +191,7 @@ class Viewer {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
       materialsOf(o).forEach(m => this.hullMaterials.add(m));
     }
+    this.assembly = this.assemblyPlan(size);
     this.edgePass();
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -220,9 +223,6 @@ class Viewer {
     new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; }).observe(this.el);
     this.visible = true;
 
-    // Set the reveal's starting state, compile every shader for it, and only then show the canvas: the reveal's
-    // clock starts with the first frame on screen, so none of it plays behind the loading button.
-    this.setReveal(calm() || FREEZE >= 1 ? null : 0);
     this.el.prepend(this.renderer.domElement);
     this.resize();
     const show = () => {
@@ -243,9 +243,60 @@ class Viewer {
       this.clock.start();
       this.renderer.setAnimationLoop(() => this.frame());
     };
-    // The line passes' shaders compile on their first use: run them once here, while the button still covers it.
-    const warm = () => { this.drawEdges(); show(); };
-    (this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve()).then(warm, warm);
+    // Compile every shader before the canvas shows, for both the finished ship and the reveal (blocks fading in
+    // use see-through versions of their materials), and run the line passes once: nothing compiles mid-reveal,
+    // and the reveal's clock starts with the first frame on screen, so none of it plays behind the button.
+    const compile = () => this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera).catch(() => {}) : Promise.resolve();
+    const start = calm() || FREEZE >= 1 ? null : 0;
+    this.setReveal(null);
+    compile()
+      .then(() => { this.setReveal(start, true); return compile(); })
+      .then(() => { this.setReveal(start); this.drawEdges(); show(); });
+  }
+
+  // The functional blocks' assembly: each block fades in, slides in from a little outside the ship (out from the
+  // middle and up) and snaps into place with a slight overshoot. Tail first, with some randomness; a subpart
+  // (propeller, gyroscope ring) moves with the block it sits in. Each block gets its own copies of its materials,
+  // so it can fade on its own.
+  assemblyPlan(size) {
+    const centre = new THREE.Vector3(0, size.y * 0.45, 0);
+    const nodes = new Map();
+    for (const o of this.meshes) {
+      if (this.hullMeshes.has(o)) continue;
+      const b = this.blockOf(o);
+      if (!nodes.has(b)) nodes.set(b, []);
+      nodes.get(b).push(o);
+    }
+    const boxes = new Map([...nodes.keys()].map(b => [b, new THREE.Box3().setFromObject(b)]));
+    const subpart = b => /_ServerComposition_/.test(b.name || '');
+    const mains = [...nodes.keys()].filter(b => !subpart(b));
+    const random = v => { const x = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453; return x - Math.floor(x); };
+    const plans = new Map(), list = [];
+    for (const [b, meshes] of nodes) {
+      let lead = b;
+      if (subpart(b)) {
+        const c = boxes.get(b).getCenter(new THREE.Vector3());
+        lead = mains.find(m => boxes.get(m).containsPoint(c)) || b;
+      }
+      if (!plans.has(lead)) {
+        const c = boxes.get(lead).getCenter(new THREE.Vector3());
+        const along = THREE.MathUtils.clamp((c.z - this.span[0]) / (this.span[1] - this.span[0]), 0, 1);
+        const dir = c.clone().sub(centre).setY(0).normalize().setY(0.6).normalize();
+        plans.set(lead, { start: ASSEMBLE[0] + ASSEMBLE[1] * along + ASSEMBLE[2] * random(c), dir });
+      }
+      const { start, dir } = plans.get(lead);
+      // The slide, in the block's parent's space.
+      const toParent = b.parent.matrixWorld.clone().invert(), at = b.getWorldPosition(new THREE.Vector3());
+      const offset = at.clone().addScaledVector(dir, this.radius * 0.1).applyMatrix4(toParent).sub(at.clone().applyMatrix4(toParent));
+      const copies = new Map(), mats = [];
+      const swap = m => {
+        if (!copies.has(m)) { const c = m.clone(); copies.set(m, c); mats.push({ m: c, opacity: m.opacity, transparent: m.transparent }); }
+        return copies.get(m);
+      };
+      for (const o of meshes) o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+      list.push({ node: b, base: b.position.clone(), offset, start, mats, p: -1 });
+    }
+    return list;
   }
 
   // The line drawing, found the way the blueprints find theirs: the ship is drawn off screen as flat region ids
@@ -485,9 +536,9 @@ class Viewer {
     pass(this.hullScene, 'id', t.idA); pass(this.hullScene, 'normal', t.nA);
     u.uNear.value = this.camera.near;
     u.uFar.value = this.camera.far;
-    u.uDrawF.value = this.lineMode ? 2 : this.lineF;
+    u.uDrawF.value = this.lineMode ? 2 : -1;   // the functional blocks' lines only show in the line drawing
     u.uDrawA.value = this.lineMode ? 2 : this.lineA;
-    u.uSolidF.value = this.lineMode ? -1 : this.solidF;
+    u.uSolidF.value = -1;
     u.uSolidA.value = this.lineMode ? -1 : this.solidA;
     r.setRenderTarget(t.ink);
     r.render(this.edgeScene, this.quadCamera);
@@ -553,31 +604,39 @@ class Viewer {
     this.camera.position.copy(this.controls.target).add(offset.setFromSpherical(s));
   }
 
-  // The reveal at `time` seconds, or null for the finished ship with no reveal parts: the functional blocks'
-  // lines sketch in, their colour sweeps in from tail to nose, then the same for the hull (armor and decorative
-  // blocks).
-  setReveal(time) {
-    const on = time !== null && time < STAGES[3][0] + STAGES[3][1];
+  // The reveal at `time` seconds, or null for the finished ship with no reveal parts: the functional blocks
+  // assemble, then the hull's lines sketch in and its colour sweeps in from tail to nose. `all` shows every block
+  // in its fading state (for compiling shaders).
+  setReveal(time, all = false) {
+    const on = time !== null && time < REVEAL_END;
     if (on !== this.revealing) {
       this.revealing = on;
-      for (const o of this.meshes) for (const m of materialsOf(o)) {
-        m.clippingPlanes = on ? [this.hullMaterials.has(m) ? this.hullPlane : this.blockPlane] : null;
-        m.needsUpdate = true;
+      for (const m of this.hullMaterials) { m.clippingPlanes = on ? [this.hullPlane] : null; m.needsUpdate = true; }
+    }
+    const clamp = THREE.MathUtils.clamp;
+    const snap = p => { const c = 1.3, q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q; };   // overshoots a little
+    for (const b of this.assembly) {
+      const p = on ? clamp((time - b.start) / ASSEMBLE[3], 0, 1) : 1;
+      if (p === b.p && !all) continue;
+      b.p = p;
+      b.node.position.copy(b.base).addScaledVector(b.offset, 1 - snap(p));
+      b.node.visible = all || p > 0;
+      const fading = p < 1, fade = clamp(p / 0.5, 0, 1);
+      for (const s of b.mats) {
+        const transparent = fading || s.transparent;
+        if (s.m.transparent !== transparent) { s.m.transparent = transparent; s.m.needsUpdate = true; }
+        s.m.opacity = s.opacity * (fading ? fade * fade * (3 - 2 * fade) : 1);
       }
     }
     if (!on) return;
     const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-    const k = ([start, length]) => THREE.MathUtils.clamp((time - start) / length, 0, 1);
+    const k = ([start, length]) => clamp((time - start) / length, 0, 1);
     // Sketching: how far the "drawn by" values (0 to 1) have been passed; steady, so it reads as hand drawing.
     // (Most surfaces' values fall between about 0.1 and 0.9.)
-    this.lineF = 0.02 + 0.98 * k(STAGES[0]);
-    this.lineA = 0.02 + 0.98 * k(STAGES[2]);
+    this.lineA = 0.02 + 0.98 * k(HULL_LINES);
     // Colour: the sweep's place along the ship (0 = the tail, 1 = the nose, a little to spare at both ends).
-    this.solidF = -0.02 + 1.04 * ease(k(STAGES[1]));
-    this.solidA = -0.02 + 1.04 * ease(k(STAGES[3]));
-    const z = t => this.span[0] + (this.span[1] - this.span[0]) * t;
-    this.blockPlane.constant = z(this.solidF);   // colour where z <= sweep
-    this.hullPlane.constant = z(this.solidA);
+    this.solidA = -0.02 + 1.04 * ease(k(HULL_COLOUR));
+    this.hullPlane.constant = this.span[0] + (this.span[1] - this.span[0]) * this.solidA;   // colour where z <= sweep
   }
 
   frame() {
@@ -586,8 +645,7 @@ class Viewer {
     const dt = Math.min(this.clock.getDelta(), 1 / 30);
     if (this.revealing) {
       this.time += dt;
-      const end = STAGES[3][0] + STAGES[3][1];
-      this.setReveal(FREEZE >= 0 && FREEZE < 1 ? FREEZE * end : this.time);
+      this.setReveal(FREEZE >= 0 && FREEZE < 1 ? FREEZE * REVEAL_END : this.time);
     }
     this.settle(dt);
     this.controls.autoRotateSpeed = ORBIT * this.spin * this.spin * (3 - 2 * this.spin);   // eased up to speed
