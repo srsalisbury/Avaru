@@ -1,6 +1,7 @@
 // Avaru ship viewer: a ship in the drafting room. Navy space, a 1 m blueprint grid on the floor that fades into
 // the dark, soft studio light with a faint mint and purple edge, and a blueprint-style reveal: the hull drawn as
-// one line drawing (all armor merged, so only its real edges and creases show) over dark silhouettes, then the
+// see-through line drawing (all armor merged, so only its real edges and creases show, and the other blocks
+// fainter), then the
 // ship filling in from tail to nose.
 //
 // Markup (nothing loads until the button is pressed):
@@ -208,8 +209,10 @@ class Viewer {
       if (isArmor) armor.push(o);
     });
 
-    // Blueprint layer: every mesh as a flat dark silhouette, and the armor hull as one line drawing on top.
-    this.ghostMaterial = new THREE.MeshBasicMaterial({ color: 0x151833, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [this.ghostPlane] });
+    // Blueprint layer: line drawings of the armor hull (merged into one) and of the other blocks (merged too,
+    // fainter). The meshes are drawn into the depth buffer only, invisible, so the drawing is see-through but
+    // lines behind the ship stay hidden.
+    this.ghostMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [this.ghostPlane] });
     this.ghosts = new THREE.Group();
     for (const o of this.meshes) {
       const g = new THREE.Mesh(o.geometry, this.ghostMaterial);
@@ -217,7 +220,12 @@ class Viewer {
       g.matrix.copy(o.matrixWorld);
       this.ghosts.add(g);
     }
-    this.lines = this.hullLines(armor.length ? armor : this.meshes);
+    const rest = this.meshes.filter(o => !armor.includes(o));
+    this.lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, clippingPlanes: [this.ghostPlane] });
+    this.detailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, clippingPlanes: [this.ghostPlane] });
+    this.lines = new THREE.Group();
+    if (armor.length) this.lines.add(this.hullLines(armor, this.lineMaterial));
+    if (rest.length) this.lines.add(this.hullLines(rest, armor.length ? this.detailMaterial : this.lineMaterial));
     this.scene.add(this.ghosts, this.lines);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -262,7 +270,7 @@ class Viewer {
   // One line drawing for the hull: the armor meshes merged in world space (positions only), so the shared faces
   // between blocks vanish and only edges where the surface really turns are drawn. Coloured mint at the tail to
   // purple at the nose.
-  hullLines(meshes) {
+  hullLines(meshes, material) {
     const parts = [];
     for (const o of meshes) {
       const src = o.geometry, pos = src.attributes.position, idx = src.index;
@@ -286,8 +294,7 @@ class Viewer {
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     }
     edges.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    this.lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, clippingPlanes: [this.ghostPlane] });
-    return new THREE.LineSegments(edges, this.lineMaterial);
+    return new THREE.LineSegments(edges, material);
   }
 
   // The floor: a 1 m grid (5 m lines stronger) in the blueprint's blue, fading out with distance.
