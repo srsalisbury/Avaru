@@ -115,6 +115,7 @@ class Viewer {
     panel(0xffffff, 1.2, 14, 4, [0, 1, 9]);
     panel(0x51FFC9, 0.15, 4, 8, [-9, 2, -3]);
     panel(0xBC77FF, 0.15, 4, 8, [9, 2, -3]);
+    panel(0x9fb4ff, 0.6, 14, 14, [0, -9, 0]);   // a dim floor bounce, for the underside
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(room, 0.04).texture;
     pmrem.dispose();
@@ -216,9 +217,15 @@ class Viewer {
     const fill = new THREE.DirectionalLight(0xdfe4ff, 0.6); fill.position.set(-6, 3, 5);
     const mint = new THREE.DirectionalLight(MINT, 0.2); mint.position.set(-8, 3, -6);
     const purple = new THREE.DirectionalLight(PURPLE, 0.2); purple.position.set(8, 3, -6);
-    this.scene.add(key, fill, mint, purple);
+    // A soft blue bounce from below, so the underside reads when the view dips under the floor.
+    const under = new THREE.DirectionalLight(0xb8c8ff, 0.9); under.position.set(2, -8, 3);
+    this.scene.add(key, fill, mint, purple, under);
 
-    this.scene.add(this.floor(), this.shadow(size));
+    // The floor and the shadow are drawn first, on their own (layer 2), and the ship over them, so the ship can
+    // be seen from below with the grid around it instead of across it.
+    const floor = this.floor(), shadow = this.shadow(size);
+    floor.layers.set(2); shadow.layers.set(2);
+    this.scene.add(floor, shadow);
     this.scene.fog = new THREE.Fog(NAVY, this.radius * 3, this.radius * 9);
 
     // Two layers: the functional blocks (thrusters, gyroscopes, batteries, cockpits) and the hull: armor (the
@@ -262,7 +269,7 @@ class Viewer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, {
       enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.7,
-      minDistance: this.radius * 1.3, maxDistance: this.radius * 4.5, maxPolarAngle: Math.PI * 0.49,
+      minDistance: this.radius * 1.3, maxDistance: this.radius * 4.5, maxPolarAngle: Math.PI * 0.82,
       autoRotate: !calm(), autoRotateSpeed: ORBIT,
     });
     this.controls.target.set(0, size.y * 0.45, 0);
@@ -650,7 +657,7 @@ class Viewer {
   floor() {
     const size = this.radius * 24;
     const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,   // seen from below too
       uniforms: { uColor: { value: new THREE.Color(0x87BBE4) }, uFade: { value: this.radius * 5 } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: `uniform vec3 uColor; uniform float uFade; varying vec3 vW;
@@ -765,7 +772,14 @@ class Viewer {
     this.settle(dt);
     this.controls.autoRotateSpeed = ORBIT * this.spin * this.spin * (3 - 2 * this.spin);   // eased up to speed
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    const r = this.renderer;
+    this.camera.layers.set(2);
+    r.render(this.scene, this.camera);   // the floor
+    this.camera.layers.set(0);
+    r.autoClear = false;
+    r.clearDepth();
+    r.render(this.scene, this.camera);   // the ship over it
+    r.autoClear = true;
     if (this.assembling) this.drawAssembly();
     if (this.revealing || this.lineMode) this.drawEdges();
   }
