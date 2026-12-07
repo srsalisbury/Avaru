@@ -254,10 +254,11 @@ class Viewer {
       .then(() => { this.setReveal(start); this.drawEdges(); show(); });
   }
 
-  // The functional blocks' assembly: each block fades in, slides in from a little outside the ship (out from the
-  // middle and up) and snaps into place with a slight overshoot. Tail first, with some randomness; a subpart
-  // (propeller, gyroscope ring) moves with the block it sits in. Each block gets its own copies of its materials,
-  // so it can fade on its own.
+  // The functional blocks' assembly: each block fades in and slides in from a little outside the ship (out from
+  // the middle and up), eases to a stop just short of its place, then is pulled the last bit in quickly, like a
+  // magnet. Tail first, with some randomness; a subpart (propeller, gyroscope ring) moves with the block it sits
+  // in. Each block gets its own copies of its materials, so it can fade on its own, and an invisible depth mask
+  // drawn just before it, so only its outer surface fades in rather than its insides showing through.
   assemblyPlan(size) {
     const centre = new THREE.Vector3(0, size.y * 0.45, 0);
     const nodes = new Map();
@@ -272,6 +273,8 @@ class Viewer {
     const mains = [...nodes.keys()].filter(b => !subpart(b));
     const random = v => { const x = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453; return x - Math.floor(x); };
     const plans = new Map(), list = [];
+    // In the see-through pass, after the floor and its shadow (so they still show behind the block).
+    const mask_ = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
     for (const [b, meshes] of nodes) {
       let lead = b;
       if (subpart(b)) {
@@ -293,8 +296,15 @@ class Viewer {
         if (!copies.has(m)) { const c = m.clone(); copies.set(m, c); mats.push({ m: c, opacity: m.opacity, transparent: m.transparent }); }
         return copies.get(m);
       };
-      for (const o of meshes) o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
-      list.push({ node: b, base: b.position.clone(), offset, start, mats, p: -1 });
+      const masks = [];
+      for (const o of meshes) {
+        o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+        const mask = new THREE.Mesh(o.geometry, mask_);
+        mask.renderOrder = 1;   // after the floor and the solid ship, so whatever is behind still shows through
+        o.add(mask);
+        masks.push(mask);
+      }
+      list.push({ node: b, base: b.position.clone(), offset, start, mats, masks, p: -1 });
     }
     return list;
   }
@@ -614,14 +624,16 @@ class Viewer {
       for (const m of this.hullMaterials) { m.clippingPlanes = on ? [this.hullPlane] : null; m.needsUpdate = true; }
     }
     const clamp = THREE.MathUtils.clamp;
-    const snap = p => { const c = 1.3, q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q; };   // overshoots a little
+    // Slide: eases to a stop 6% short of home, then is pulled in, speeding up, over the last fifth.
+    const slide = p => p < 0.78 ? 0.94 * (1 - Math.pow(1 - p / 0.78, 3)) : 0.94 + 0.06 * Math.pow((p - 0.78) / 0.22, 2);
     for (const b of this.assembly) {
       const p = on ? clamp((time - b.start) / ASSEMBLE[3], 0, 1) : 1;
       if (p === b.p && !all) continue;
       b.p = p;
-      b.node.position.copy(b.base).addScaledVector(b.offset, 1 - snap(p));
+      b.node.position.copy(b.base).addScaledVector(b.offset, 1 - slide(p));
       b.node.visible = all || p > 0;
       const fading = p < 1, fade = clamp(p / 0.5, 0, 1);
+      for (const mask of b.masks) { mask.visible = fading; mask.parent.renderOrder = fading ? 2 : 0; }   // block right after its mask
       for (const s of b.mats) {
         const transparent = fading || s.transparent;
         if (s.m.transparent !== transparent) { s.m.transparent = transparent; s.m.needsUpdate = true; }
