@@ -7,7 +7,7 @@ Static site for Avaru Racing. No build step: every page is plain HTML with its s
 |---|---|
 | `index.html` | Home |
 | `fleet.html` | Fleet: every ship is an expandable entry here (copy the Aeres entry for a new ship) |
-| `hangar.html` | The 3D hangar: `hangar.html?ship=eka` or `?ship=aeres` (any other address goes back to the fleet) |
+| `hangar.html` | The 3D hangar: `hangar.html?ship=eka`, `?ship=zelon` or `?ship=aeres` (any other address goes back to the fleet) |
 | `story.html` | Our story |
 | `races.html` | Races |
 | `partners.html` | Partners |
