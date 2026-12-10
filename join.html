@@ -64,6 +64,23 @@ article[style*="solid"]:hover{border-color:rgba(81,255,201,.45)!important}
 a[aria-label="Avaru Racing home"] img{transition:transform .35s cubic-bezier(.2,.7,.2,1),filter .35s ease}
 a[aria-label="Avaru Racing home"]:hover img{transform:translateY(-1px) scale(1.04);filter:drop-shadow(-8px 0 14px rgba(81,255,201,.45)) drop-shadow(8px 0 14px rgba(188,119,255,.5))}
 a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
+.av-terms{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.av-terms li{padding:16px 0;border-top:1px solid #262948;font-size:15px;line-height:1.6;color:#B8BBD6}
+.av-terms strong{display:block;margin-bottom:4px;font-size:17px;font-weight:600;color:#ECEDF7}
+.av-form{flex:1 1 480px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;box-sizing:border-box;border:1px solid #262948;border-radius:4px;background:rgba(20,21,42,.7);padding:calc(36px * var(--k))}
+.av-form label{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#B8BBD6}
+.av-form .av-full,.av-form .av-check{grid-column:1/-1}
+.av-form input[type=text],.av-form input[type=url],.av-form textarea{font:inherit;font-size:16px;color:#ECEDF7;background:#14152A;border:1px solid #3A3D63;border-radius:2px;padding:14px;outline:none;transition:border-color .2s ease}
+.av-form textarea{resize:vertical}
+.av-form input::placeholder,.av-form textarea::placeholder{color:#6E7299}
+.av-form input:focus,.av-form textarea:focus{border-color:#51FFC9}
+.av-form [aria-invalid=true]{border-color:#FF8A8A!important}
+.av-form label.av-check{flex-direction:row;align-items:flex-start;gap:12px;font-size:15px;line-height:1.55;color:#D5D7EA;cursor:pointer}
+.av-check input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:#51FFC9;cursor:pointer}
+.av-check:has([aria-invalid=true]) span{color:#FF8A8A}
+.av-form-msg{margin:0;font-size:15px;line-height:1.5;color:#B8BBD6}
+.av-form-msg.av-ok{color:#51FFC9}.av-form-msg.av-err{color:#FF8A8A}
+@media (max-width:720px){.av-form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -83,24 +100,37 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 
 <section class="av-photo" style="--img: url(assets/bg/track-202.jpg); --pos: 60% 40%; max-width: 1280px; margin: 0 auto; padding: calc(88px * var(--k)) calc(40px * var(--k)) calc(64px * var(--k)); display: flex; flex-direction: column; gap: 24px">
 <p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">Join the team</p>
-<h1 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.1">Build with us.</h1>
-<p style="margin: 0; max-width: 640px; font-size: 19px; line-height: 1.6; color: #B8BBD6">Avaru is small on purpose. Everyone who joins has their hands on the ships. We aren't taking applications right now, but here's how it will work when we do.</p>
+<h1 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.1">Fly with us.</h1>
+<p style="margin: 0; max-width: 680px; font-size: 19px; line-height: 1.6; color: #B8BBD6">Avaru is small on purpose. We're waiting on the Astra Racing League to decide its format and restrictions before we look for new team members or partners. In the meantime, we're looking for test pilots.</p>
 </section>
 
-<section aria-label="Ways to join" style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(96px * var(--k)); display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px"><div style="border: 1px solid #262948; border-radius: 4px; background: rgba(20, 21, 42, 0.7); padding: 32px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid #87BBE4"><p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #87BBE4">Pilots &amp; testers</p><p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">Help us shake down new builds in time trials before they race. More once the league opens its grid.</p><span style="margin-top: auto; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Not currently accepting</span></div><div style="border: 1px solid #262948; border-radius: 4px; background: rgba(20, 21, 42, 0.7); padding: 32px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid #BC77FF"><p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #BC77FF">Partners</p><p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">Sponsors, creators and communities who want their name on our ships.</p><span style="margin-top: auto; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Not currently accepting</span></div></section>
+<section aria-label="Ways to join" style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(96px * var(--k)); display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px"><div style="border: 1px solid #262948; border-radius: 4px; background: rgba(20, 21, 42, 0.7); padding: 32px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid #87BBE4"><p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #87BBE4">Test pilots</p><p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">Independent pilots who fly our builds before release and tell us how they handle. Not a team position.</p><a href="#test-pilots" style="margin-top: auto; align-self: flex-start; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; color: #51FFC9">Applications open ↓</a></div><div id="team-partners" style="border: 1px solid #262948; border-radius: 4px; background: rgba(20, 21, 42, 0.7); padding: 32px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid #BC77FF"><p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #BC77FF">Team members &amp; partners</p><p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">On hold until the Astra Racing League decides its format and restrictions. We'll open applications here once it does.</p><span style="margin-top: auto; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Not currently accepting</span></div></section>
 
-<section id="contact" style="background: rgba(12, 13, 29, 0.85); border-top: 1px solid #262948; border-bottom: 1px solid #262948">
-<div style="max-width: 1280px; margin: 0 auto; padding: calc(96px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; align-items: center; gap: calc(64px * var(--k))">
+<section id="test-pilots" style="background: rgba(12, 13, 29, 0.85); border-top: 1px solid #262948; border-bottom: 1px solid #262948">
+<div style="max-width: 1280px; margin: 0 auto; padding: calc(96px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; align-items: flex-start; gap: calc(64px * var(--k))">
 <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 20px">
-<p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">Applications</p>
-<h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(36px * var(--fs)); line-height: 1.2">Get in touch.</h2>
-<p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">Pilots, testers and partners: we would love to hear from you, but not just yet.</p>
+<p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">Test pilots</p>
+<h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(36px * var(--fs)); line-height: 1.2">Fly it before anyone else.</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.65; color: #B8BBD6">Test pilots fly our ships before they're released and tell us what works and what doesn't. Here's the deal.</p>
+<ul class="av-terms">
+<li><strong>Independent, not on the team.</strong> Test pilots are independent contractors. Being accepted doesn't make you a member of Avaru Racing.</li>
+<li><strong>Early access.</strong> Accepted pilots get our test builds before anyone else.</li>
+<li><strong>Feedback in return.</strong> In exchange, you fly each build and tell us honestly how it handles.</li>
+<li><strong>Keep it quiet.</strong> You agree not to share a test build, or screenshots, videos or details of it, until we release it.</li>
+</ul>
 </div>
-<div style="flex: 1 1 480px; box-sizing: border-box; border: 1px dashed #3A3D63; border-radius: 4px; padding: calc(40px * var(--k)); display: flex; flex-direction: column; gap: 16px; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0 10px, transparent 10px 20px)">
-<p style="margin: 0; display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #BC77FF"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #BC77FF"></span>Applications closed</p>
-<p style="margin: 0; font-family: Michroma, sans-serif; font-size: 24px; line-height: 1.35">Not currently accepting applications.</p>
-<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #B8BBD6">We're a small team and don't have the bandwidth to bring on new members or partners right now. When that changes, applications will reopen here.</p>
+<form class="av-form" id="pilot-form" data-endpoint="" novalidate>
+<label>Name or handle<input type="text" name="name" autocomplete="nickname" required></label>
+<label>Discord username<input type="text" name="discord" required></label>
+<label class="av-full">Steam profile link<input type="url" name="steam" placeholder="https://steamcommunity.com/id/…" required></label>
+<label class="av-full">Racing experience<textarea name="experience" rows="4" placeholder="Leagues, races, ships you've flown" required></textarea></label>
+<label class="av-check"><input type="checkbox" name="independent" value="yes" required><span>I understand that test pilots are independent contractors, not members of Avaru Racing.</span></label>
+<label class="av-check"><input type="checkbox" name="confidential" value="yes" required><span>If I'm accepted, I agree not to share test builds, or screenshots, videos or details of them, before Avaru releases them, and to give feedback on the builds in exchange for early access.</span></label>
+<div class="av-full" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px">
+<button type="submit" style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: #14152A; background: linear-gradient(100deg, #51FFC9, #BC77FF); padding: 18px 28px; border-radius: 2px; border: 0; cursor: pointer">Apply as a test pilot</button>
+<p class="av-form-msg" role="status" aria-live="polite"></p>
 </div>
+</form>
 </div>
 </section>
 
@@ -169,6 +199,39 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
   b.addEventListener('click', function () { set(!h.classList.contains('av-open')); });
   h.querySelectorAll('nav a').forEach(function (a) { a.addEventListener('click', function () { set(false); }); });
   window.addEventListener('resize', function () { if (window.innerWidth > 720) set(false); });
+})();
+</script>
+<script>
+// Test pilot applications. Set data-endpoint on #pilot-form to the form service's URL (for example a Formspree form) to start receiving them.
+(function () {
+  var form = document.getElementById('pilot-form');
+  if (!form) return;
+  var msg = form.querySelector('.av-form-msg');
+  var button = form.querySelector('button[type="submit"]');
+  function say(text, kind) { msg.textContent = text; msg.className = 'av-form-msg' + (kind ? ' av-' + kind : ''); }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var bad = null;
+    form.querySelectorAll('[required]').forEach(function (f) {
+      var ok = f.type === 'checkbox' ? f.checked : f.value.trim() !== '' && f.checkValidity();
+      f.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      if (!ok && !bad) bad = f;
+    });
+    if (bad) { say('Please fill in every field and tick both boxes.', 'err'); bad.focus(); return; }
+    var endpoint = form.dataset.endpoint;
+    if (!endpoint) { say("Applications aren't connected yet. Please check back soon.", 'err'); return; }
+    button.disabled = true; say('Sending…');
+    fetch(endpoint, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        form.reset();
+        say("Thanks, your application is in. We'll reach out on Discord.", 'ok');
+      })
+      .catch(function () { say("That didn't go through. Please try again in a moment.", 'err'); })
+      .then(function () { button.disabled = false; });
+  });
+  form.addEventListener('input', function (e) { if (e.target.getAttribute('aria-invalid') === 'true') e.target.setAttribute('aria-invalid', 'false'); });
+  form.addEventListener('change', function (e) { if (e.target.type === 'checkbox') e.target.setAttribute('aria-invalid', 'false'); });
 })();
 </script>
 </body>
