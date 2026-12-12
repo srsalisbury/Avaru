@@ -57,7 +57,7 @@ for (const { post, to } of jobs) {
   } else {
     const b = await resend('/broadcasts', {
       segment_id: SEGMENT_ID, from: FROM, name: `News: ${post.title}`, subject: post.title,
-      preview_text: post.summary, html, text: text + '\nUnsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}\n', send: true
+      html, text: text + '\nUnsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}\n', send: true
     });
     console.log(`Emailed "${post.title}" to the News subscribers segment (broadcast ${b.id}).`);
   }
@@ -91,7 +91,7 @@ function render(tpl, post, url) {
 async function resend(path, body) {
   const res = await fetch(`https://api.resend.com${path}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'avaru-news-notify/1.0' },
     body: JSON.stringify(body)
   });
   const data = await res.json().catch(() => ({}));

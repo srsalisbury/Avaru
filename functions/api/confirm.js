@@ -17,23 +17,27 @@ export async function onRequestGet({ request, env }) {
 
   const api = (path, method, body) => fetch(`https://api.resend.com${path}`, {
     method,
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'avaru-website/1.0' },
     body: body ? JSON.stringify(body) : undefined
   });
 
-  // New contact: create it in the segment. Existing contact (perhaps unsubscribed before): resubscribe it
-  // and make sure it's in the segment.
-  let res = await api('/contacts', 'POST', { email, unsubscribed: false, segments: [SEGMENT_ID] });
-  if (!res.ok) {
-    const first = await res.text();
-    const id = encodeURIComponent(email);
-    const update = await api(`/contacts/${id}`, 'PATCH', { unsubscribed: false });
-    const add = await api(`/contacts/${id}/segments/${SEGMENT_ID}`, 'POST');
-    if (!update.ok) {
-      console.log('Resend error', res.status, first, update.status, await update.text());
-      return done('error');
-    }
-    if (!add.ok && add.status !== 409) console.log('Segment add', add.status, await add.text());
+  // New contact: create it, already in the segment.
+  const created = await api('/contacts', 'POST', { email, unsubscribed: false, segments: [{ id: SEGMENT_ID }] });
+  if (created.ok) return done('confirmed');
+  const createError = `${created.status} ${await created.text()}`;
+
+  // Creating failed. If the contact already exists (perhaps unsubscribed before), resubscribe it and make sure
+  // it's in the segment. If it doesn't exist, the create error above is the real problem.
+  const id = encodeURIComponent(email);
+  const update = await api(`/contacts/${id}`, 'PATCH', { unsubscribed: false });
+  if (!update.ok) {
+    console.log('Resend: create contact failed:', createError, '| update failed:', update.status, await update.text());
+    return done('error');
+  }
+  const add = await api(`/contacts/${id}/segments/${SEGMENT_ID}`, 'POST');
+  if (!add.ok && add.status !== 409 && add.status !== 422) {
+    console.log('Resend: add to segment failed:', add.status, await add.text());
+    return done('error');
   }
   return done('confirmed');
 }
