@@ -78,4 +78,3 @@ Work on `preview`. When it's ready, fast-forward `main` to it and push.
 - Discord invite and YouTube channel links (search for `discord.gg/` and `youtube.com/`).
 - The Workshop link (search for `#workshop`).
 - Anything in square brackets, such as race dates, tracks and the debut race.
-- The test pilot application form (`join.html`) needs somewhere to send applications: set `data-endpoint` on `#pilot-form` to a form service URL (for example a Formspree form). Until then, sending it tells the applicant applications aren't connected yet.
