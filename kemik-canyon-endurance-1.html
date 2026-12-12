@@ -37,6 +37,19 @@ article[style*="solid"]:hover{border-color:rgba(81,255,201,.45)!important}
 @keyframes av-pulse{0%{box-shadow:0 0 0 0 rgba(81,255,201,.55)}70%,100%{box-shadow:0 0 0 10px rgba(81,255,201,0)}}
 :root{--k:1;--fs:1;color-scheme:dark}
 .av-menu{display:none}
+@media (max-width:960px){
+.av-bg>header{row-gap:0!important;padding-top:12px!important;padding-bottom:12px!important}
+.av-bg>header>a img{height:34px!important}
+.av-menu{display:inline-flex;flex-direction:column;justify-content:center;gap:5px;width:44px;height:44px;margin-left:auto;padding:0 11px;box-sizing:border-box;background:none;border:1px solid #3A3D63;border-radius:2px;cursor:pointer}
+.av-menu span{display:block;height:2px;background:#ECEDF7;transition:transform .25s ease,opacity .2s ease}
+.av-bg>header>nav{display:none!important;flex-basis:100%;flex-direction:column!important;align-items:stretch!important;gap:0!important;padding:10px 0 6px}
+.av-bg>header.av-open>nav{display:flex!important}
+.av-bg>header>nav a{padding:15px 0!important;border-top:1px solid #262948;font-size:13px!important;background-image:none!important}
+.av-bg>header>nav a[style*="background"]{margin-top:14px;padding:16px!important;text-align:center;border-top:0}
+.av-open .av-menu span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.av-open .av-menu span:nth-child(2){opacity:0}
+.av-open .av-menu span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+}
 @media (max-width:720px){
 :root{--k:.6;--fs:.78}
 .av-bg>header{row-gap:0!important;padding-top:12px!important;padding-bottom:12px!important}
@@ -88,6 +101,7 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a>
 <a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a>
 <a href="races.html" aria-current="page" style="color: #51FFC9; text-decoration: none">Races &amp; results</a>
+<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a>
 <a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a>
 <a href="join.html" style="color: #14152A; background: #51FFC9; padding: 14px 20px; border-radius: 2px; text-decoration: none">Join the team</a>
 </nav>
@@ -136,7 +150,8 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <footer style="border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6)">
 <div style="max-width: 1280px; margin: 0 auto; padding: calc(64px * var(--k)) calc(40px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(48px * var(--k))">
 <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
-<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
+<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
+<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
 <nav aria-label="Community" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Community</p><a href="coming-soon.html#discord" title="Coming soon" style="color: #ECEDF7; text-decoration: none">Discord →</a><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838825560" target="_blank" rel="noopener" style="color: #ECEDF7; text-decoration: none">Workshop ↗</a><a href="coming-soon.html#youtube" title="Coming soon" style="color: #ECEDF7; text-decoration: none">YouTube →</a></nav>
 </div>
 <div style="max-width: 1280px; margin: 0 auto; padding: 24px calc(40px * var(--k)) calc(40px * var(--k)); border-top: 1px solid #262948; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 13px; color: #8B8FB5">

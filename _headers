@@ -3,3 +3,7 @@
 # instead of reusing a cached one for hours. hangar.html also asks for them with a ?v= version.
 /assets/ship-viewer.*
   Cache-Control: no-cache
+
+# The news feed: new posts show up straight away.
+/assets/news.*
+  Cache-Control: no-cache

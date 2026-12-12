@@ -1,0 +1,46 @@
+# Emails news posts to subscribers (Resend, News subscribers segment).
+#
+# Automatic: when a push to main adds a post to assets/news.json, each new post is emailed once, after
+# it's live on avaru.racing. Posts with "notify": false (or "draft": true) are skipped.
+#
+# By hand (Actions > News notifications > Run workflow): give a post's slug and either an email address,
+# to send just that address a test, or the word "everyone", to email every subscriber.
+#
+# Needs the RESEND_API_KEY repository secret (Settings > Secrets and variables > Actions).
+name: News notifications
+
+on:
+  push:
+    branches: [main]
+    paths: ['assets/news.json']
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: Post to send (its slug in assets/news.json)
+        required: true
+      to:
+        description: An email address for a test, or "everyone" to email all subscribers
+        required: true
+
+concurrency:
+  group: news-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node .github/scripts/news-notify.mjs
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SLUG: ${{ inputs.slug }}
+          TO: ${{ inputs.to }}

@@ -10,6 +10,7 @@ Static site for Avaru Racing. No build step: every page is plain HTML with its s
 | `hangar.html` | The 3D hangar: `hangar.html?ship=eka`, `?ship=zelon` or `?ship=aeres` (any other address goes back to the fleet) |
 | `story.html` | Our story |
 | `races.html` | Races |
+| `news.html` | News: every post, and the subscribe box (see News below) |
 | `partners.html` | Partners |
 | `join.html` | Join the team |
 
@@ -66,6 +67,48 @@ For checking, add these to the address:
 Cloudflare would otherwise let browsers keep the viewer files for 4 hours. To get changes out straight away:
 - `_headers` makes browsers check for a newer `ship-viewer.js` and `ship-viewer.css` on every visit.
 - `hangar.html` asks for them with a version number (`?v=4`). **Raise that number whenever you change the viewer.**
+
+## News
+The home page shows the three newest posts, and `news.html` lists them all. Each post has its own page.
+
+### Files
+| Path | What |
+|---|---|
+| `assets/news.json` | The list of posts. The feeds on the home page, `news.html` and each post's "More news" are built from it |
+| `news-<slug>.html` | One page per post (copy `news-zelon-is-here.html`) |
+| `assets/news.js`, `assets/news.css` | Feed cards and the subscribe box |
+| `functions/api/subscribe.js` | Sends the "confirm your subscription" email |
+| `functions/api/confirm.js` | Adds a confirmed address to the Resend segment "News subscribers" |
+| `.github/workflows/news-notify.yml`, `.github/scripts/news-notify.mjs` | Emails a new post to subscribers |
+| `.github/news-email.html` | The email layout |
+
+### Adding a post
+1. Copy `news-zelon-is-here.html` to `news-<slug>.html` and change the title, date, text and pictures. In its
+   "More news" block, set `data-exclude` to the new slug.
+2. Add the post to the top of `assets/news.json`:
+   ```json
+   {"slug": "<slug>", "url": "news-<slug>.html", "date": "2027-01-15", "type": "Teaser",
+    "title": "...", "summary": "One or two sentences for the card and the email.", "image": "assets/..."}
+   ```
+   - `type` is the small label on the card, such as Announcement, Teaser or Update.
+   - `"draft": true` keeps a post off the feeds.
+   - `"notify": false` posts it without emailing anyone.
+
+### Subscriptions
+- Someone enters an address in a subscribe box. `/api/subscribe` emails them a confirmation link, which works for 7 days.
+- The link goes to `/api/confirm`, which adds them to the "News subscribers" segment in Resend, then back to
+  `news.html` with a message.
+- Every email has an unsubscribe link, handled by Resend.
+- Both functions need the `RESEND_API_KEY` variable in Cloudflare Pages (Settings, Variables and Secrets), set for
+  Production and Preview.
+
+### Emailing a post
+- When a push to `main` adds a post to `assets/news.json`, the "News notify" GitHub Action waits for the post to be
+  live on avaru.racing (up to 20 minutes), then sends it to every subscriber as a Resend broadcast. Each post is
+  sent once, when it first appears. Pushes to `preview` never send anything.
+- To try an email first, run "News notify" by hand on GitHub (Actions, News notify, Run workflow) with the post's
+  slug and your own address. Entering `everyone` instead sends it to all subscribers, for a post that wasn't sent.
+- The Action needs the repository secret `RESEND_API_KEY` (Settings, Secrets and variables, Actions).
 
 ## Publishing (Cloudflare Pages)
 Cloudflare Pages publishes the GitHub repository on every push:

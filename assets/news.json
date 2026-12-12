@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "zelon-is-here",
+    "url": "news-zelon-is-here.html",
+    "date": "2026-12-09",
+    "type": "Announcement",
+    "title": "The Zelon is here",
+    "summary": "Our new Atmospheric Sprinter is out. It's built for tight circuits, where the corners come one after another.",
+    "image": "assets/ships/zelon-reveal.jpg",
+    "notify": false
+  }
+]

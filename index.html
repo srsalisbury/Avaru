@@ -40,6 +40,19 @@ article[style*="solid"]:hover{border-color:rgba(81,255,201,.45)!important}
 @media (max-width: 720px){.av-amp{margin-top:0!important}.av-div{display:none}}
 :root{--k:1;--fs:1;color-scheme:dark}
 .av-menu{display:none}
+@media (max-width:960px){
+.av-bg>header{row-gap:0!important;padding-top:12px!important;padding-bottom:12px!important}
+.av-bg>header>a img{height:34px!important}
+.av-menu{display:inline-flex;flex-direction:column;justify-content:center;gap:5px;width:44px;height:44px;margin-left:auto;padding:0 11px;box-sizing:border-box;background:none;border:1px solid #3A3D63;border-radius:2px;cursor:pointer}
+.av-menu span{display:block;height:2px;background:#ECEDF7;transition:transform .25s ease,opacity .2s ease}
+.av-bg>header>nav{display:none!important;flex-basis:100%;flex-direction:column!important;align-items:stretch!important;gap:0!important;padding:10px 0 6px}
+.av-bg>header.av-open>nav{display:flex!important}
+.av-bg>header>nav a{padding:15px 0!important;border-top:1px solid #262948;font-size:13px!important;background-image:none!important}
+.av-bg>header>nav a[style*="background"]{margin-top:14px;padding:16px!important;text-align:center;border-top:0}
+.av-open .av-menu span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.av-open .av-menu span:nth-child(2){opacity:0}
+.av-open .av-menu span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+}
 @media (max-width:720px){
 :root{--k:.6;--fs:.78}
 .av-bg>header{row-gap:0!important;padding-top:12px!important;padding-bottom:12px!important}
@@ -80,6 +93,7 @@ a[aria-label="Avaru Racing home"] img{transition:transform .35s cubic-bezier(.2,
 a[aria-label="Avaru Racing home"]:hover img{transform:translateY(-1px) scale(1.04);filter:drop-shadow(-8px 0 14px rgba(81,255,201,.45)) drop-shadow(8px 0 14px rgba(188,119,255,.5))}
 a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 </style>
+<link rel="stylesheet" href="assets/news.css">
 </head>
 <body>
 <div class="av-bg" style="background-color: #14152A; color: #ECEDF7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
@@ -91,6 +105,7 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a>
 <a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a>
 <a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
+<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a>
 <a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a>
 <a href="join.html" style="color: #14152A; background: #51FFC9; padding: 14px 20px; border-radius: 2px; text-decoration: none">Join the team</a>
 </nav>
@@ -113,6 +128,20 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <span class="av-div" aria-hidden="true" style="width: 1px; height: 18px; background: #3A3D63"></span>
 <span style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #51FFC9; white-space: nowrap">See what's coming ↓</span>
 </a>
+</section>
+
+<section id="news" aria-label="News" style="max-width: 1280px; margin: 0 auto; padding: calc(96px * var(--k)) calc(40px * var(--k)) 0">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin-bottom: calc(40px * var(--k))">
+<div style="display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">News</p><h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(36px * var(--fs)); line-height: 1.2">From the pitlane.</h2></div>
+<a href="news.html" style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #51FFC9; text-decoration: none">All news →</a>
+</div>
+<div class="av-news-grid" data-news-feed data-limit="3"></div>
+<div style="margin-top: 24px">
+<div class="av-sub">
+<div class="av-sub-text"><p style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">Get the news</p><h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(26px * var(--fs)); line-height: 1.3">Straight to your inbox.</h2><p style="font-size: 15px; line-height: 1.6; color: #B8BBD6">New posts by email as soon as they're up. Unsubscribe any time.</p></div>
+<form class="av-subscribe" novalidate><label class="av-sub-hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label><input type="email" name="email" placeholder="you@example.com" aria-label="Email address" autocomplete="email" required><button type="submit">Subscribe</button><p class="av-sub-msg" role="status" aria-live="polite"></p></form>
+</div>
+</div>
 </section>
 
 <section id="next" aria-label="In development" style="max-width: 1280px; margin: 0 auto; padding: calc(96px * var(--k)) calc(40px * var(--k))">
@@ -166,7 +195,8 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <footer style="border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6)">
 <div style="max-width: 1280px; margin: 0 auto; padding: calc(64px * var(--k)) calc(40px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(48px * var(--k))">
 <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
-<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
+<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
+<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
 <nav aria-label="Community" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Community</p><a href="coming-soon.html#discord" title="Coming soon" style="color: #ECEDF7; text-decoration: none">Discord →</a><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838825560" target="_blank" rel="noopener" style="color: #ECEDF7; text-decoration: none">Workshop ↗</a><a href="coming-soon.html#youtube" title="Coming soon" style="color: #ECEDF7; text-decoration: none">YouTube →</a></nav>
 </div>
 <div style="max-width: 1280px; margin: 0 auto; padding: 24px calc(40px * var(--k)) calc(40px * var(--k)); border-top: 1px solid #262948; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 13px; color: #8B8FB5">
@@ -222,5 +252,6 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
   window.addEventListener('resize', function () { if (window.innerWidth > 720) set(false); });
 })();
 </script>
+<script src="assets/news.js"></script>
 </body>
 </html>
