@@ -4,28 +4,40 @@
      and {{accentEdge}} (a darker edge for it). {{{RESEND_UNSUBSCRIBE_URL}}}
      is filled in by Resend for each subscriber. Email clients need tables and inline styles.
      A soft light body, like an ordinary inbox. The brand gradient sits on navy; the category colour marks the
-     strip under the picture, the badge, the button and the footer. -->
+     strip under the picture, the badge, the button and the footer.
+     Dark mode: Apple Mail and Outlook use the navy colours in the <style> below. Gmail ignores them and
+     darkens the light parts itself; the badge and button are solid category colour with navy text so they
+     read either way. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>{{title}}</title>
+<style>
+@media (prefers-color-scheme: dark) {
+  .av-bg { background:#0C0D1D !important; }
+  .av-card { background:#1B1D38 !important; }
+  .av-title { color:#ECEDF7 !important; }
+  .av-text { color:#B8BBD6 !important; }
+  .av-muted { color:#8B8FB5 !important; }
+}
+</style>
 </head>
-<body style="margin:0;padding:0;background:#D8DBE5">
+<body class="av-bg" style="margin:0;padding:0;background:#D8DBE5">
 <div style="display:none;max-height:0;overflow:hidden">{{summary}}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#D8DBE5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="av-bg" style="background:#D8DBE5">
 <tr><td align="center" style="padding:32px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#F4F5F9;border-radius:6px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="av-card" style="max-width:600px;background:#F4F5F9;border-radius:6px;overflow:hidden">
 <tr><td style="padding:22px 32px;background:#14152A"><a href="{{site}}"><img src="{{site}}/assets/brand/email-logo.png" width="150" height="52" alt="Avaru Racing" style="display:block;width:150px;height:52px;border:0"></a></td></tr>
 <tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9;background-image:linear-gradient(90deg,#51FFC9,#BC77FF)">&nbsp;</td></tr>
 {{image}}
 <tr><td style="height:5px;line-height:5px;font-size:0;background:{{accent}}">&nbsp;</td></tr>
-<tr><td style="padding:28px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#5D6180"><span style="display:inline-block;padding:5px 10px;background:{{accent}};border:1px solid {{accentEdge}};color:#14152A;font-family:'Arial Black','Arial Bold',Arial,sans-serif;font-weight:900;border-radius:3px">{{type}}</span>&nbsp;&nbsp;{{date}}</td></tr>
-<tr><td style="padding:14px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.3;font-weight:bold;color:#14152A">{{title}}</td></tr>
-<tr><td style="padding:12px 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#363A52">{{summary}}</td></tr>
-<tr><td style="padding:0 32px 36px"><a href="{{url}}" style="display:inline-block;padding:14px 24px;background:#14152A;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:4px;border-bottom:4px solid {{accent}}">Read more &rarr;</a></td></tr>
+<tr><td class="av-muted" style="padding:28px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:28px;letter-spacing:2px;text-transform:uppercase;color:#5D6180"><span style="display:inline-block;margin-right:10px;padding:5px 10px;line-height:16px;background:{{accent}};border:1px solid {{accentEdge}};color:#14152A;font-family:'Arial Black','Arial Bold',Arial,sans-serif;font-weight:900;border-radius:3px;white-space:nowrap">{{type}}</span><span style="display:inline-block;white-space:nowrap">{{date}}</span></td></tr>
+<tr><td class="av-title" style="padding:14px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.3;font-weight:bold;color:#14152A">{{title}}</td></tr>
+<tr><td class="av-text" style="padding:12px 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#363A52">{{summary}}</td></tr>
+<tr><td style="padding:0 32px 36px"><a href="{{url}}" style="display:inline-block;padding:14px 24px;background:{{accent}};border:1px solid {{accentEdge}};color:#14152A;font-family:'Arial Black','Arial Bold',Arial,sans-serif;font-size:14px;font-weight:900;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:4px">Read more &rarr;</a></td></tr>
 <tr><td style="padding:18px 32px;background:#14152A;border-top:4px solid {{accent}};font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#8B8FB5">You're getting this because you subscribed to news from <a href="{{site}}" style="color:#D5D7EA">Avaru Racing</a>. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#D5D7EA">Unsubscribe</a>.</td></tr>
 </table>
 </td></tr>
