@@ -60,10 +60,10 @@ function confirmHtml(link, origin) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="av-bg" style="background:#D8DBE5"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="av-card" style="max-width:560px;background:#F4F5F9;border-radius:6px;overflow:hidden">
 <tr><td style="padding:22px 36px;background:#14152A"><img src="${origin}/assets/brand/email-logo.png" width="150" height="52" alt="Avaru Racing" style="display:block;width:150px;height:52px;border:0"></td></tr>
-<tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9;background-image:linear-gradient(90deg,#51FFC9,#BC77FF)">&nbsp;</td></tr>
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9"><img src="${origin}/assets/brand/email/gradient-bar.png" width="560" height="4" alt="" style="display:block;width:100%;height:4px;border:0"></td></tr>
 <tr><td class="av-title" style="padding:30px 36px 0;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;font-weight:bold;color:#14152A">Confirm your subscription</td></tr>
 <tr><td class="av-text" style="padding:12px 36px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#363A52">Tap the button to start getting Avaru Racing news by email: announcements, teasers and updates from the team.</td></tr>
-<tr><td style="padding:0 36px 28px"><a href="${link}" style="display:inline-block;padding:14px 24px;background:#51FFC9;border:1px solid #3CAD91;color:#14152A;font-family:'Arial Black','Arial Bold',Arial,sans-serif;font-size:14px;font-weight:900;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:4px">Confirm subscription</a></td></tr>
+<tr><td style="padding:0 36px 28px"><a href="${link}" style="text-decoration:none"><img src="${origin}/assets/brand/email/button-confirm.png" width="285" height="48" alt="Confirm subscription" style="display:block;border:0;color:#14152A;font-family:'Arial Black',Arial,sans-serif;font-size:14px;font-weight:900"></a></td></tr>
 <tr><td style="padding:18px 36px;background:#14152A;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#8B8FB5">The link works for ${LINK_DAYS} days. If you didn't ask for this, ignore this email and you won't be subscribed.</td></tr>
 </table></td></tr></table></body></html>`;
 }

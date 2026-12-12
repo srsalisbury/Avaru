@@ -113,7 +113,10 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
    ```
    - `type` is the category, shown as a coloured label on the card and a coloured badge in the email: Ship Reveal
      (mint), Teaser (violet), Race Results (gold), Race Preview (lime), Video (coral), Announcement (blue) or Community
-     (pink). The colours are listed in `assets/js/news.js` and `.github/scripts/news-notify.mjs`; change both together.
+     (pink). The colours are listed in `assets/js/news.js`, `.github/scripts/news-notify.mjs` and
+     `.github/scripts/email-images.ps1`; change all three together, then run
+     `powershell -File .github/scripts/email-images.ps1` from the repo root to redraw the email badges and buttons
+     (pictures, so Gmail's dark mode can't fade their text) and commit `assets/brand/email/`.
      On a post's own page, set the same colour on its label (`style="--cat:#51FFC9"`).
    - `"draft": true` keeps a post off the feeds.
    - `"notify": false` posts it without emailing anyone.
