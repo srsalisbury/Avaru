@@ -5,7 +5,7 @@
     "date": "2026-12-09",
     "type": "Ship Reveal",
     "title": "The Zelon is here",
-    "summary": "Our new Atmospheric Sprinter is out. It's built for tight circuits, where the corners come one after another.",
+    "summary": "Our second ship is here: a new Atmospheric Sprinter for tight, twisty tracks where the corners never let up.",
     "image": "assets/ships/zelon-reveal.jpg",
     "notify": false
   },
@@ -15,7 +15,7 @@
     "date": "2026-12-07",
     "type": "Announcement",
     "title": "Enter the 3D Hangar",
-    "summary": "Every ship in the fleet now has its blueprint and a 3D hangar, where you can watch it come together and look at it from every side.",
+    "summary": "You can now look around our ships in 3D, right in your browser, and watch them put themselves together.",
     "image": "assets/ships/blueprints/eka.jpg",
     "notify": false
   },
@@ -25,7 +25,7 @@
     "date": "2026-11-28",
     "type": "Teaser",
     "title": "Something's taking shape",
-    "summary": "Two new ships. One Sprinter. One Smuggler. Not much to show yet. Keep watching.",
+    "summary": "We're working on two new ships at once, a Sprinter and a Smuggler. That's about all we can say for now.",
     "image": "assets/news/classified-teaser.jpg",
     "notify": false
   },
@@ -35,7 +35,7 @@
     "date": "2026-11-16",
     "type": "Announcement",
     "title": "Every result, in full",
-    "summary": "Every event we've raced now has its own page, with the full classification and every lap time.",
+    "summary": "Every race we've been part of now has its own results page, with the full standings and every lap time.",
     "image": "assets/news/results-pages.jpg",
     "notify": false
   },
@@ -45,7 +45,7 @@
     "date": "2026-11-15",
     "type": "Race Results",
     "title": "One-two in the Eka",
-    "summary": "What a debut! Enygma and UncleAndy took first and second at Verdure Concept Course Time Trials I, both flying the Eka.",
+    "summary": "The Eka's first race couldn't have gone much better: Enygma took the win, with UncleAndy right behind in second.",
     "image": "assets/avaru-eka-1-2-finish.jpg",
     "notify": false
   },
@@ -55,7 +55,7 @@
     "date": "2026-11-13",
     "type": "Race Preview",
     "title": "Verdure Time Trials: the Eka's first race",
-    "summary": "The race window opens Saturday, November 14 at 2:00 PM PST. Our entry: the Eka.",
+    "summary": "The Eka races for the first time this weekend. The race window opens Saturday at 2:00 PM PST.",
     "image": "assets/tracks/verdure.jpg",
     "notify": false
   },
@@ -65,7 +65,7 @@
     "date": "2026-11-12",
     "type": "Ship Reveal",
     "title": "Meet the Eka",
-    "summary": "Our first official ship is here. Every team has to start somewhere. We start here.",
+    "summary": "Our first ship is out. It's an Atmospheric Sprinter, and we built every part of it ourselves.",
     "image": "assets/ships/eka-reveal.jpg",
     "notify": false
   },
@@ -75,7 +75,7 @@
     "date": "2026-11-11",
     "type": "Announcement",
     "title": "Avaru Racing is official",
-    "summary": "Twenty-odd engineers walked away from good jobs to build the ships they love. Today, we race under one name.",
+    "summary": "We've left our old jobs, picked a name and started a team of our own. Here's who we are and how we got here.",
     "image": "assets/aeres-hero.jpg",
     "notify": false
   }
