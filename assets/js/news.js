@@ -16,7 +16,7 @@
   };
   function card(p) {
     return '<a class="av-news-card" href="' + esc(at(p.url)) + '" style="--cat:' + (CATEGORY_COLORS[p.type] || '#5AA9FF') + '">' +
-      (p.image ? '<div class="av-news-img"><img src="' + esc(at(p.image)) + '" alt="" loading="lazy"></div>' : '') +
+      (p.image ? '<div class="av-news-img"><img src="' + esc(at(p.image)) + '" alt="" loading="lazy"><span class="av-news-badge" aria-hidden="true">' + esc(p.type) + '</span></div>' : '') +
       '<div class="av-news-body"><p class="av-news-meta">' + esc(p.type) + ' · <time datetime="' + esc(p.date) + '">' + day(p.date) + '</time></p>' +
       '<h3>' + esc(p.title) + '</h3><p class="av-news-sum">' + esc(p.summary) + '</p>' +
       '<span class="av-news-go">Read more →</span></div></a>';

@@ -111,7 +111,7 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
    {"slug": "<slug>", "url": "news/<slug>.html", "date": "2027-01-15", "type": "Teaser",
     "title": "...", "summary": "One or two sentences for the card and the email.", "image": "assets/..."}
    ```
-   - `type` is the category, shown as a coloured label on the card and a coloured badge in the email: Ship Reveal
+   - `type` is the category, shown as a coloured badge on the card's picture (with a colour band under it) and in the email: Ship Reveal
      (mint), Teaser (violet), Race Results (gold), Race Preview (lime), Video (coral), Announcement (blue) or Community
      (pink). The colours are listed in `assets/js/news.js`, `.github/scripts/news-notify.mjs` and
      `.github/scripts/email-images.ps1`; change all three together, then run
