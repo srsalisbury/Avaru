@@ -11,6 +11,15 @@ const SEGMENT_ID = 'a9065ad4-3782-4ed1-88d7-f3a39b6ebc8b'; // Resend > Audience 
 const FROM = 'Avaru Racing <updates@news.avaru.racing>';
 const WAIT_MINUTES = 20; // how long to wait for a new post to be live before giving up
 
+// Each post's "type" and its colour in the email. Not settled yet: keep in step with the site's categories.
+const CATEGORY_COLORS = {
+  'Ship Reveal': '#51FFC9', 'Teaser': '#BC77FF', 'Race Results': '#F2B544', 'Race Preview': '#FF8A3D',
+  'Video': '#FF5C7A', 'Announcement': '#5AA9FF', 'Behind the Build': '#8FA3C0', 'Community': '#FF7AD9'
+};
+const DEFAULT_COLOR = '#5AA9FF';
+// The colour mixed 35% toward the site's navy: an edge that keeps light colours visible on the light email.
+const edge = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * 0.65 + parseInt('14152A'.substr(i - 1, 2), 16) * 0.35).toString(16).padStart(2, '0')).join('');
+
 const { RESEND_API_KEY, EVENT, BEFORE, SLUG, TO } = process.env;
 if (!RESEND_API_KEY) fail('The RESEND_API_KEY repository secret is missing.');
 
@@ -74,7 +83,8 @@ function render(tpl, post, url) {
   const image = post.image
     ? `<tr><td style="padding:0"><a href="${esc(url)}"><img src="${esc(new URL(post.image, SITE + '/').href)}" width="600" alt="" style="display:block;width:100%;height:auto;border:0"></a></td></tr>`
     : '';
-  const values = { title: esc(post.title), summary: esc(post.summary), type: esc(post.type), date: `${MONTHS[+m - 1]} ${+d}, ${y}`, url: esc(url), site: SITE, image };
+  const accent = CATEGORY_COLORS[post.type] || DEFAULT_COLOR;
+  const values = { title: esc(post.title), summary: esc(post.summary), type: esc(post.type), date: `${MONTHS[+m - 1]} ${+d}, ${y}`, url: esc(url), site: SITE, image, accent, accentEdge: edge(accent) };
   return tpl.replace(/\{\{(\w+)\}\}/g, (all, k) => (k in values ? values[k] : all));
 }
 
