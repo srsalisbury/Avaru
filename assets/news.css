@@ -21,6 +21,8 @@
 .av-article figure{margin:8px 0}
 .av-article figure img{display:block;width:100%;height:auto;border:1px solid #262948;border-radius:4px}
 .av-article figcaption{margin-top:10px;font-size:14px;color:#8B8FB5}
+.av-article ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:18px;line-height:1.6;color:#D5D7EA}.av-article li::marker{color:#51FFC9}
+.av-article p a,.av-article li a{color:#51FFC9;text-decoration:underline;text-underline-offset:3px}.av-article strong{color:#ECEDF7}
 .av-article-links{display:flex;flex-wrap:wrap;gap:12px 16px;padding-top:6px}
 .av-article-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:12px}
 .av-article-gallery img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid #262948;border-radius:4px}

@@ -8,5 +8,75 @@
     "summary": "Our new Atmospheric Sprinter is out. It's built for tight circuits, where the corners come one after another.",
     "image": "assets/ships/zelon-reveal.jpg",
     "notify": false
+  },
+  {
+    "slug": "enter-the-3d-hangar",
+    "url": "news-enter-the-3d-hangar.html",
+    "date": "2026-12-07",
+    "type": "Announcement",
+    "title": "Enter the 3D Hangar",
+    "summary": "Every ship in the fleet now has its blueprint and a 3D hangar, where you can watch it come together and look at it from every side.",
+    "image": "assets/ships/blueprints/eka.jpg",
+    "notify": false
+  },
+  {
+    "slug": "something-is-taking-shape",
+    "url": "news-something-is-taking-shape.html",
+    "date": "2026-11-28",
+    "type": "Teaser",
+    "title": "Something's taking shape",
+    "summary": "Two new ships. One Sprinter. One Smuggler. Not much to show yet. Keep watching.",
+    "image": "assets/news/classified-teaser.jpg",
+    "notify": false
+  },
+  {
+    "slug": "every-result-in-full",
+    "url": "news-every-result-in-full.html",
+    "date": "2026-11-16",
+    "type": "Announcement",
+    "title": "Every result, in full",
+    "summary": "Every event we've raced now has its own page, with the full classification and every lap time.",
+    "image": "assets/ships/aeres-side.jpg",
+    "notify": false
+  },
+  {
+    "slug": "one-two-in-the-eka",
+    "url": "news-one-two-in-the-eka.html",
+    "date": "2026-11-15",
+    "type": "Race Results",
+    "title": "One-two in the Eka",
+    "summary": "What a debut! Enygma and UncleAndy took first and second at Verdure Concept Course Time Trials I, both flying the Eka.",
+    "image": "assets/avaru-eka-1-2-finish.jpg",
+    "notify": false
+  },
+  {
+    "slug": "verdure-time-trials-preview",
+    "url": "news-verdure-time-trials-preview.html",
+    "date": "2026-11-13",
+    "type": "Race Preview",
+    "title": "Verdure Time Trials: the Eka's first race",
+    "summary": "The race window opens Saturday, November 14 at 2:00 PM PST. Our entry: the Eka.",
+    "image": "assets/tracks/verdure.jpg",
+    "notify": false
+  },
+  {
+    "slug": "meet-the-eka",
+    "url": "news-meet-the-eka.html",
+    "date": "2026-11-12",
+    "type": "Ship Reveal",
+    "title": "Meet the Eka",
+    "summary": "Our first official ship is here. Every team has to start somewhere. We start here.",
+    "image": "assets/ships/eka-reveal.jpg",
+    "notify": false
+  },
+  {
+    "slug": "avaru-racing-is-official",
+    "url": "news-avaru-racing-is-official.html",
+    "date": "2026-11-11",
+    "type": "Announcement",
+    "title": "Avaru Racing is official",
+    "summary": "Twenty-odd engineers walked away from good jobs to build the ships they love. Today, we race under one name.",
+    "image": "assets/aeres-hero.jpg",
+    "notify": false
   }
 ]
