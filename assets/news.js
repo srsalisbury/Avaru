@@ -20,12 +20,20 @@
   }
 
   var feeds = document.querySelectorAll('[data-news-feed]');
-  if (feeds.length) {
+  // A banner that always shows the newest post: <a data-news-latest> with [data-latest-type] and [data-latest-title] inside.
+  var latest = document.querySelector('[data-news-latest]');
+  if (feeds.length || latest) {
     fetch('assets/news.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (posts) {
         posts = posts.filter(function (p) { return !p.draft; })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+        if (latest && posts[0]) {
+          var p = posts[0], t = latest.querySelector('[data-latest-type]');
+          latest.href = p.url;
+          t.textContent = p.type; t.style.color = CATEGORY_COLORS[p.type] || '#5AA9FF';
+          latest.querySelector('[data-latest-title]').textContent = p.title;
+        }
         feeds.forEach(function (el) {
           var list = posts.filter(function (p) { return p.slug !== el.dataset.exclude; });
           if (el.dataset.limit) list = list.slice(0, +el.dataset.limit);
