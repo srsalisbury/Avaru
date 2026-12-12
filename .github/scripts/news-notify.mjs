@@ -1,5 +1,5 @@
 // Sends news posts by email through Resend. Run by .github/workflows/news-notify.yml.
-//  - push: emails each post that this push added to assets/news.json (once it's live), to every subscriber.
+//  - push: emails each post that this push added to assets/data/news.json (once it's live), to every subscriber.
 //  - workflow_dispatch: emails one post (SLUG) to TO, an email address for a test, or "everyone".
 // The email is .github/news-email.html with the post filled in.
 
@@ -23,19 +23,19 @@ const edge = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(
 const { RESEND_API_KEY, EVENT, BEFORE, SLUG, TO } = process.env;
 if (!RESEND_API_KEY) fail('The RESEND_API_KEY repository secret is missing.');
 
-const posts = JSON.parse(readFileSync('assets/news.json', 'utf8'));
+const posts = JSON.parse(readFileSync('assets/data/news.json', 'utf8'));
 let jobs; // [{ post, to }]  to: an address, or null for every subscriber
 
 if (EVENT === 'workflow_dispatch') {
   const post = posts.find((p) => p.slug === (SLUG || '').trim());
-  if (!post) fail(`No post with the slug "${SLUG}" in assets/news.json.`);
+  if (!post) fail(`No post with the slug "${SLUG}" in assets/data/news.json.`);
   const to = (TO || '').trim();
   if (to.toLowerCase() !== 'everyone' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) fail('"to" must be an email address or "everyone".');
   jobs = [{ post, to: to.toLowerCase() === 'everyone' ? null : to }];
 } else {
   let before = [];
   if (BEFORE && !/^0+$/.test(BEFORE)) {
-    try { before = JSON.parse(execSync(`git show ${BEFORE}:assets/news.json`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
+    try { before = JSON.parse(execSync(`git show ${BEFORE}:assets/data/news.json`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
     catch { before = []; } // the file didn't exist before this push
   }
   const seen = new Set(before.map((p) => p.slug));
@@ -67,7 +67,7 @@ async function waitUntilLive(post, url) {
   const until = Date.now() + WAIT_MINUTES * 60e3;
   for (;;) {
     try {
-      const [page, feed] = await Promise.all([fetch(url), fetch(`${SITE}/assets/news.json?t=${Date.now()}`)]);
+      const [page, feed] = await Promise.all([fetch(url), fetch(`${SITE}/assets/data/news.json?t=${Date.now()}`)]);
       if (page.ok && feed.ok && (await feed.text()).includes(`"${post.slug}"`)) return;
     } catch { /* not up yet */ }
     if (Date.now() > until) fail(`"${post.title}" wasn't live at ${url} after ${WAIT_MINUTES} minutes, so nothing was sent.`);

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14152A">
 <title>Avaru Racing</title>
-<link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
+<link rel="icon" href="assets/brand/avaru-emblem.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <style>
@@ -14,7 +14,7 @@ html{scroll-padding-top:96px;scroll-behavior:smooth}
 body{margin:0;background:#14152A}
 a{color:#51FFC9}a:hover{color:#D9B5FF}
 @property --sy{syntax:"<number>";inherits:true;initial-value:0}
-.av-bg{position:relative;isolation:isolate;background-image:url(assets/iso-grid.svg);background-size:55.426px 64px}
+.av-bg{position:relative;isolation:isolate;background-image:url(assets/bg/iso-grid.svg);background-size:55.426px 64px}
 .av-bg::before,.av-bg::after{content:"";position:absolute;top:0;bottom:0;width:min(16vw,240px);z-index:-1;pointer-events:none;-webkit-mask-repeat:repeat-y;mask-repeat:repeat-y;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.55),#000 50%,rgba(0,0,0,.55));mask-image:linear-gradient(180deg,rgba(0,0,0,.55),#000 50%,rgba(0,0,0,.55));animation:av-drift 30s ease-in-out infinite alternate,av-breathe 16s ease-in-out infinite alternate,av-pulse-glow 10s ease-in-out infinite alternate}
 .av-bg::before{left:0;transform-origin:left center;background:linear-gradient(90deg,rgba(81,255,201,.11),rgba(81,255,201,.04) 45%,rgba(81,255,201,0));-webkit-mask-size:100% 1800px;mask-size:100% 1800px}
 .av-bg::after{right:0;transform-origin:right center;background:linear-gradient(270deg,rgba(188,119,255,.11),rgba(188,119,255,.04) 45%,rgba(188,119,255,0));-webkit-mask-size:100% 2200px;mask-size:100% 2200px;animation-duration:36s,19s,12s;animation-delay:-11s,-6s,-4s}
@@ -92,13 +92,13 @@ a[aria-label="Avaru Racing home"] img{transition:transform .35s cubic-bezier(.2,
 a[aria-label="Avaru Racing home"]:hover img{transform:translateY(-1px) scale(1.04);filter:drop-shadow(-8px 0 14px rgba(81,255,201,.45)) drop-shadow(8px 0 14px rgba(188,119,255,.5))}
 a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 </style>
-<link rel="stylesheet" href="assets/news.css">
+<link rel="stylesheet" href="assets/css/news.css">
 </head>
 <body>
 <div class="av-bg" style="background-color: #14152A; color: #ECEDF7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
 
 <header style="max-width: 1280px; margin: 0 auto; padding: 28px calc(40px * var(--k)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
-<a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a>
+<a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/brand/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a>
 <button type="button" class="av-menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span><span></span><span></span></button>
 <nav id="site-nav" aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 32px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase">
 <a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a>
@@ -112,7 +112,7 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 
 <section id="top" class="av-photo" aria-label="Avaru Racing" style="--img: url(assets/bg/track-107.jpg); --pos: 50% 25%; position: relative; overflow: hidden; border-bottom: 1px solid #262948; display: flex; flex-direction: column; min-height: calc(100svh - var(--hdr, 100px))">
 <div style="position: relative; flex: 1 0 auto; box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: calc(48px * var(--k)) calc(40px * var(--k)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px">
-<h1 style="margin: 0; line-height: 0"><img src="assets/avaru-racing-logo-gradient.svg" alt="Avaru Racing" width="997" height="343" style="display: block; width: min(600px, 78vw, 34svh * 2.9); height: auto; filter: drop-shadow(0 0 40px rgba(12, 13, 29, 0.6))"></h1>
+<h1 style="margin: 0; line-height: 0"><img src="assets/brand/avaru-racing-logo-gradient.svg" alt="Avaru Racing" width="997" height="343" style="display: block; width: min(600px, 78vw, 34svh * 2.9); height: auto; filter: drop-shadow(0 0 40px rgba(12, 13, 29, 0.6))"></h1>
 <p style="margin: 0; font-family: Michroma, sans-serif; font-size: clamp(22px, 2.8vw, 38px); line-height: 1.2">Built quiet. <span class="av-sheen" style="background: linear-gradient(100deg, #51FFC9 0%, #BC77FF 45%, #51FFC9 90%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent">Flown fast.</span></p>
 <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding-top: 8px">
 <a href="fleet.html" style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: #14152A; background: linear-gradient(100deg, #51FFC9, #BC77FF); padding: 18px 28px; border-radius: 2px">See the fleet</a>
@@ -120,7 +120,7 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 </div>
 <a href="races.html#results" class="av-facts" aria-label="Team record: see races and results"><dl><div><dt style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Founded</dt><dd style="margin: 0; font-family: Michroma, sans-serif; font-size: calc(30px * var(--fs)); line-height: 1.2">2026</dd></div><div><dt style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Ships flown</dt><dd style="margin: 0; font-family: Michroma, sans-serif; font-size: calc(30px * var(--fs)); line-height: 1.2">2</dd></div><div><dt style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Race wins</dt><dd style="margin: 0; font-family: Michroma, sans-serif; font-size: calc(30px * var(--fs)); line-height: 1.2">4</dd></div><div><dt style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Podiums</dt><dd style="margin: 0; font-family: Michroma, sans-serif; font-size: calc(30px * var(--fs)); line-height: 1.2">8</dd></div></dl></a>
 </div>
-<a href="news-zelon-is-here.html" data-news-latest style="position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 28px; padding: 28px calc(40px * var(--k)); border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6); text-decoration: none; color: #ECEDF7; text-align: center">
+<a href="news/zelon-is-here.html" data-news-latest style="position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 28px; padding: 28px calc(40px * var(--k)); border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6); text-decoration: none; color: #ECEDF7; text-align: center">
 <span style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #51FFC9" data-latest-type>Ship Reveal</span>
 <span class="av-div" aria-hidden="true" style="width: 1px; height: 18px; background: #3A3D63"></span>
 <span style="font-size: 17px; line-height: 1.5; color: #D5D7EA"><span style="color: #8B8FB5">Latest news:</span> <span data-latest-title>The Zelon is here</span></span>
@@ -159,12 +159,12 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 </div>
 <div style="flex: 2 1 520px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px">
 <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid #262948; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 8px">
-<img src="assets/founder-enygma.png" alt="Enygma" width="64" height="64" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover">
+<img src="assets/team/founder-enygma.png" alt="Enygma" width="64" height="64" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover">
 <p style="margin: 12px 0 0; font-family: Michroma, sans-serif; font-size: 18px">Enygma</p>
 <p style="margin: 0; font-size: 15px; color: #B8BBD6">Lead Systems Engineer &amp; Co-founder</p><a href="races.html#results" class="av-stats" style="margin: 6px 0 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; line-height: 1.9; color: #8B8FB5; text-decoration: none"><span style="white-space: nowrap">4 race wins</span> · <span style="white-space: nowrap">5× Qualified Racer</span> · <span style="white-space: nowrap">4× Race Engineer</span> · <span style="white-space: nowrap">1× Greeble Goblin</span> →</a>
 </div>
 <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid #262948; border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 8px">
-<img src="assets/founder-uncleandy.png" alt="UncleAndy" width="64" height="64" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover">
+<img src="assets/team/founder-uncleandy.png" alt="UncleAndy" width="64" height="64" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover">
 <p style="margin: 12px 0 0; font-family: Michroma, sans-serif; font-size: 18px">UncleAndy</p>
 <p style="margin: 0; font-size: 15px; color: #B8BBD6">Chief Designer &amp; Co-founder</p><a href="races.html#results" class="av-stats" style="margin: 6px 0 0; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; line-height: 1.9; color: #8B8FB5; text-decoration: none"><span style="white-space: nowrap">4 second places</span> · <span style="white-space: nowrap">2× Qualified Racer</span> · <span style="white-space: nowrap">3× Race Engineer</span> · <span style="white-space: nowrap">2× Greeble Goblin</span> →</a>
 </div>
@@ -174,14 +174,14 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 <section aria-label="Creed" style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(120px * var(--k))">
 <div class="av-creed" style="box-sizing: border-box; border: 1px solid #262948; border-radius: 4px; background: rgba(20, 21, 42, 0.6); padding: clamp(32px, 5vw, 72px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(48px * var(--k)); overflow: hidden">
 <p style="flex: 1 1 520px; min-width: 0; margin: 0; font-family: Michroma, sans-serif; font-size: clamp(34px, 5.2vw, 68px); line-height: 1.12; overflow-wrap: break-word">Small team.<br><span style="color: #51FFC9">Fast ships.</span></p>
-<img class="av-creed-wide" src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="flex: 0 1 auto; width: 320px; max-width: 100%; height: auto; opacity: 0.9">
-<img class="av-creed-stack" src="assets/avaru-racing-logo-stacked.svg" alt="" aria-hidden="true" style="flex: 0 0 auto; width: 160px; max-width: 100%; height: auto; opacity: 0.9">
+<img class="av-creed-wide" src="assets/brand/avaru-racing-logo.svg" alt="Avaru Racing" style="flex: 0 1 auto; width: 320px; max-width: 100%; height: auto; opacity: 0.9">
+<img class="av-creed-stack" src="assets/brand/avaru-racing-logo-stacked.svg" alt="" aria-hidden="true" style="flex: 0 0 auto; width: 160px; max-width: 100%; height: auto; opacity: 0.9">
 </div>
 </section>
 
 <footer style="border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6)">
 <div style="max-width: 1280px; margin: 0 auto; padding: calc(64px * var(--k)) calc(40px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(48px * var(--k))">
-<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/brand/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
 <nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
 <a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
 <nav aria-label="Community" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Community</p><a href="coming-soon.html#discord" title="Coming soon" style="color: #ECEDF7; text-decoration: none">Discord →</a><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838825560" target="_blank" rel="noopener" style="color: #ECEDF7; text-decoration: none">Workshop ↗</a><a href="coming-soon.html#youtube" title="Coming soon" style="color: #ECEDF7; text-decoration: none">YouTube →</a></nav>
@@ -239,6 +239,6 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
   window.addEventListener('resize', function () { if (window.innerWidth > 720) set(false); });
 })();
 </script>
-<script src="assets/news.js"></script>
+<script src="assets/js/news.js"></script>
 </body>
 </html>

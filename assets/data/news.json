@@ -1,7 +1,7 @@
 [
   {
     "slug": "zelon-is-here",
-    "url": "news-zelon-is-here.html",
+    "url": "news/zelon-is-here.html",
     "date": "2026-12-09",
     "type": "Ship Reveal",
     "title": "The Zelon is here",
@@ -11,7 +11,7 @@
   },
   {
     "slug": "enter-the-3d-hangar",
-    "url": "news-enter-the-3d-hangar.html",
+    "url": "news/enter-the-3d-hangar.html",
     "date": "2026-12-07",
     "type": "Announcement",
     "title": "Enter the 3D Hangar",
@@ -21,7 +21,7 @@
   },
   {
     "slug": "something-is-taking-shape",
-    "url": "news-something-is-taking-shape.html",
+    "url": "news/something-is-taking-shape.html",
     "date": "2026-11-28",
     "type": "Teaser",
     "title": "Something's taking shape",
@@ -31,7 +31,7 @@
   },
   {
     "slug": "every-result-in-full",
-    "url": "news-every-result-in-full.html",
+    "url": "news/every-result-in-full.html",
     "date": "2026-11-16",
     "type": "Announcement",
     "title": "Every result, in full",
@@ -41,17 +41,17 @@
   },
   {
     "slug": "one-two-in-the-eka",
-    "url": "news-one-two-in-the-eka.html",
+    "url": "news/one-two-in-the-eka.html",
     "date": "2026-11-15",
     "type": "Race Results",
     "title": "One-two in the Eka",
     "summary": "The Eka's first race couldn't have gone much better: Enygma took the win, with UncleAndy right behind in second.",
-    "image": "assets/avaru-eka-1-2-finish.jpg",
+    "image": "assets/news/avaru-eka-1-2-finish.jpg",
     "notify": false
   },
   {
     "slug": "verdure-time-trials-preview",
-    "url": "news-verdure-time-trials-preview.html",
+    "url": "news/verdure-time-trials-preview.html",
     "date": "2026-11-13",
     "type": "Race Preview",
     "title": "Verdure Time Trials: the Eka's first race",
@@ -61,7 +61,7 @@
   },
   {
     "slug": "meet-the-eka",
-    "url": "news-meet-the-eka.html",
+    "url": "news/meet-the-eka.html",
     "date": "2026-11-12",
     "type": "Ship Reveal",
     "title": "Meet the Eka",
@@ -71,12 +71,12 @@
   },
   {
     "slug": "avaru-racing-is-official",
-    "url": "news-avaru-racing-is-official.html",
+    "url": "news/avaru-racing-is-official.html",
     "date": "2026-11-11",
     "type": "Announcement",
     "title": "Avaru Racing is official",
     "summary": "We've left our old jobs, picked a name and started a team of our own. Here's who we are and how we got here.",
-    "image": "assets/aeres-hero.jpg",
+    "image": "assets/ships/aeres-hero.jpg",
     "notify": false
   }
 ]

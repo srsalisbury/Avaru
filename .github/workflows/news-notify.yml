@@ -1,6 +1,6 @@
 # Emails news posts to subscribers (Resend, News subscribers segment).
 #
-# Automatic: when a push to main adds a post to assets/news.json, each new post is emailed once, after
+# Automatic: when a push to main adds a post to assets/data/news.json, each new post is emailed once, after
 # it's live on avaru.racing. Posts with "notify": false (or "draft": true) are skipped.
 #
 # By hand (Actions > News notifications > Run workflow): give a post's slug and either an email address,
@@ -12,11 +12,11 @@ name: News notifications
 on:
   push:
     branches: [main]
-    paths: ['assets/news.json']
+    paths: ['assets/data/news.json']
   workflow_dispatch:
     inputs:
       slug:
-        description: Post to send (its slug in assets/news.json)
+        description: Post to send (its slug in assets/data/news.json)
         required: true
       to:
         description: An email address for a test, or "everyone" to email all subscribers

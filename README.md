@@ -9,12 +9,32 @@ Static site for Avaru Racing. No build step: every page is plain HTML with its s
 | `fleet.html` | Fleet: every ship is an expandable entry here (copy the Aeres entry for a new ship) |
 | `hangar.html` | The 3D hangar: `hangar.html?ship=eka`, `?ship=zelon` or `?ship=aeres` (any other address goes back to the fleet) |
 | `story.html` | Our story |
-| `races.html` | Races |
+| `races.html` | Races & results |
+| `results/<event>.html` | One page per race (and the Greeble contest), linked from the races page and the fleet's honours |
 | `news.html` | News: every post, and the subscribe box (see News below) |
+| `news/<slug>.html` | One page per news post |
 | `partners.html` | Partners |
 | `join.html` | Join the team |
+| `coming-soon.html` | Where the Discord and YouTube links go until they exist |
 
-`assets/` holds the logos and the background grid. Fonts (Michroma, Tektur, Inter) load from Google Fonts.
+Pages in `results/` and `news/` link to everything else with `../` in front (`../fleet.html`, `../assets/...`).
+The race pages used to sit in the top folder: `_redirects` sends their old addresses to the new ones.
+
+## Folders
+| Folder | What |
+|---|---|
+| `assets/css/`, `assets/js/` | Shared styles and scripts: news, race results, the 3D viewer |
+| `assets/data/` | `news.json`, the list of news posts |
+| `assets/brand/` | Logos, the emblem (also the browser tab icon) and the email logo |
+| `assets/bg/` | Darkened track photos behind page openings, the background grid, the classified blueprint |
+| `assets/ships/` | Ship photos, blueprints and 3D models |
+| `assets/tracks/`, `assets/flags/`, `assets/team/` | Track photos, country flags for results, the founders' portraits |
+| `assets/news/` | Pictures made for news posts |
+| `assets/vendor/three/` | three.js, used by the 3D viewer |
+| `functions/api/` | Cloudflare Pages Functions for the news subscriptions |
+| `.github/` | The news email and the Action that sends it |
+
+Fonts (Michroma, Tektur, Inter) load from Google Fonts.
 
 ## Classified pages
 Ship pages that have not been revealed yet are named `<ship>.classified.html` and their photos go in `assets/classified/`. Git ignores both (see `.gitignore`), so they never reach GitHub or the live site. To reveal a ship, rename its page to `<ship>.html`, move its photos into `assets/`, and link to it from the other pages.
@@ -30,8 +50,8 @@ Each revealed ship's fleet entry shows its blueprint, full width, with an **Ente
 | `assets/ships/blueprints/<ship>.png` | Full-size blueprint (3840 px), opened by clicking the blueprint |
 | `assets/ships/models/<ship>/` | Full-detail model: `scene.gltf`, `scene.bin` and `textures/` |
 | `assets/ships/models/<ship>.glb` | Lighter single-file model, loaded on phones |
-| `assets/ship-viewer.js`, `assets/ship-viewer.css` | The viewer |
-| `assets/three/` | three.js r160 (vendored, loaded through the import map in `hangar.html`) |
+| `assets/js/ship-viewer.js`, `assets/css/ship-viewer.css` | The viewer |
+| `assets/vendor/three/` | three.js r160 (vendored, loaded through the import map in `hangar.html`) |
 | `_headers` | Cloudflare response headers (see Caching below) |
 
 ### Adding a ship to the hangar
@@ -65,7 +85,7 @@ For checking, add these to the address:
 
 ### Caching
 Cloudflare would otherwise let browsers keep the viewer files for 4 hours. To get changes out straight away:
-- `_headers` makes browsers check for a newer `ship-viewer.js` and `ship-viewer.css` on every visit.
+- `_headers` makes browsers check for a newer `ship-viewer.js` and `ship-viewer.css` (and the news files) on every visit.
 - `hangar.html` asks for them with a version number (`?v=4`). **Raise that number whenever you change the viewer.**
 
 ## News
@@ -74,31 +94,31 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
 ### Files
 | Path | What |
 |---|---|
-| `assets/news.json` | The list of posts. The feeds on the home page, `news.html` and each post's "More news" are built from it |
-| `news-<slug>.html` | One page per post (copy `news-zelon-is-here.html`) |
-| `assets/news.js`, `assets/news.css` | Feed cards and the subscribe box |
+| `assets/data/news.json` | The list of posts. The feeds on the home page, `news.html` and each post's "More news" are built from it |
+| `news/<slug>.html` | One page per post (copy `news/zelon-is-here.html`) |
+| `assets/js/news.js`, `assets/css/news.css` | Feed cards and the subscribe box |
 | `functions/api/subscribe.js` | Sends the "confirm your subscription" email |
 | `functions/api/confirm.js` | Adds a confirmed address to the Resend segment "News subscribers" |
 | `.github/workflows/news-notify.yml`, `.github/scripts/news-notify.mjs` | Emails a new post to subscribers |
 | `.github/news-email.html` | The email layout: a soft light body with navy header and footer bands, so the mint and violet stand out |
-| `assets/email/avaru-logo.png` | The logo in the emails, a PNG of the gradient logo (email apps can't show SVG) |
+| `assets/brand/email-logo.png` | The logo in the emails, a PNG of the gradient logo (email apps can't show SVG) |
 
 ### Adding a post
-1. Copy `news-zelon-is-here.html` to `news-<slug>.html` and change the title, date, text and pictures. In its
+1. Copy `news/zelon-is-here.html` to `news/<slug>.html` and change the title, date, text and pictures. In its
    "More news" block, set `data-exclude` to the new slug.
-2. Add the post to the top of `assets/news.json`:
+2. Add the post to the top of `assets/data/news.json`:
    ```json
-   {"slug": "<slug>", "url": "news-<slug>.html", "date": "2027-01-15", "type": "Teaser",
+   {"slug": "<slug>", "url": "news/<slug>.html", "date": "2027-01-15", "type": "Teaser",
     "title": "...", "summary": "One or two sentences for the card and the email.", "image": "assets/..."}
    ```
    - `type` is the category, shown as a coloured label on the card and a coloured badge in the email: Ship Reveal
      (mint), Teaser (violet), Race Results (gold), Race Preview (lime), Video (coral), Announcement (blue) or Community
-     (pink). The colours are listed in `assets/news.js` and `.github/scripts/news-notify.mjs`; change both together.
+     (pink). The colours are listed in `assets/js/news.js` and `.github/scripts/news-notify.mjs`; change both together.
      On a post's own page, set the same colour on its label (`style="--cat:#51FFC9"`).
    - `"draft": true` keeps a post off the feeds.
    - `"notify": false` posts it without emailing anyone.
 3. For several photos (a ship reveal, say), use a slideshow instead of a single `<figure>`: it moves on every
-   5 seconds and has arrows, dots and swiping. Copy the one at the top of `news-zelon-is-here.html`:
+   5 seconds and has arrows, dots and swiping. Copy the one at the top of `news/zelon-is-here.html`:
    `<div class="av-carousel" data-carousel aria-label="Photos of ..."><div class="av-car-track">` then the `<img>`s.
 
 ### Subscriptions
@@ -110,7 +130,7 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
   Production and Preview.
 
 ### Emailing a post
-- When a push to `main` adds a post to `assets/news.json`, the "News notify" GitHub Action waits for the post to be
+- When a push to `main` adds a post to `assets/data/news.json`, the "News notify" GitHub Action waits for the post to be
   live on avaru.racing (up to 20 minutes), then sends it to every subscriber as a Resend broadcast. Each post is
   sent once, when it first appears. Pushes to `preview` never send anything.
 - To try an email first, run "News notify" by hand on GitHub (Actions, News notify, Run workflow) with the post's

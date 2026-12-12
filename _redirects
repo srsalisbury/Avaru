@@ -1,0 +1,13 @@
+# Cloudflare Pages redirects. The race results pages moved into results/ (December 2026); old links still work.
+/engineers-gauntlet-1       /results/engineers-gauntlet-1      301
+/engineers-gauntlet-1.html  /results/engineers-gauntlet-1      301
+/greeble-contest-2          /results/greeble-contest-2         301
+/greeble-contest-2.html     /results/greeble-contest-2         301
+/kemik-canyon-endurance-1       /results/kemik-canyon-endurance-1  301
+/kemik-canyon-endurance-1.html  /results/kemik-canyon-endurance-1  301
+/smugglers-gulch-1          /results/smugglers-gulch-1         301
+/smugglers-gulch-1.html     /results/smugglers-gulch-1         301
+/smugglers-gulch-2          /results/smugglers-gulch-2         301
+/smugglers-gulch-2.html     /results/smugglers-gulch-2         301
+/verdure-time-trials-1      /results/verdure-time-trials-1     301
+/verdure-time-trials-1.html /results/verdure-time-trials-1     301

@@ -1,4 +1,4 @@
-/* Avaru ship viewer (assets/ship-viewer.js), as used by hangar.html: the viewer fills the space it is given. */
+/* Avaru ship viewer (assets/js/ship-viewer.js), as used by hangar.html: the viewer fills the space it is given. */
 .sv{position:relative;overflow:hidden;background-color:#0C0D1D;background-image:linear-gradient(rgba(135,187,228,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(135,187,228,.05) 1px,transparent 1px);background-size:24px 24px;background-position:center}
 .sv-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab;outline:none}
 .sv-canvas:active{cursor:grabbing}

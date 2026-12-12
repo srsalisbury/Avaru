@@ -1,4 +1,4 @@
-/* News: the feed cards (home page, news.html, articles), article text and the subscribe box. Used with assets/news.js. */
+/* News: the feed cards (home page, news.html, articles), article text and the subscribe box. Used with assets/js/news.js. */
 .av-news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:20px}
 .av-news-card{display:flex;flex-direction:column;border:1px solid #262948;border-top:3px solid var(--cat,#5AA9FF);border-radius:4px;background:rgba(20,21,42,.7);overflow:hidden;text-decoration:none;color:#ECEDF7;transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .2s ease,box-shadow .25s ease}
 .av-news-card:hover{color:#ECEDF7;transform:translateY(-4px);border-color:rgba(81,255,201,.55);border-top-color:var(--cat,#5AA9FF);box-shadow:0 18px 40px rgba(0,0,0,.25)}

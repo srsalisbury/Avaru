@@ -6,10 +6,10 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0C0D1D">
 <title>Avaru Racing — Hangar</title>
-<link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
+<link rel="icon" href="assets/brand/avaru-emblem.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/ship-viewer.css?v=4">
+<link rel="stylesheet" href="assets/css/ship-viewer.css?v=4">
 <style>
 html,body{height:100%}
 body{margin:0;background:#0C0D1D;color:#ECEDF7;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -30,16 +30,16 @@ header a{color:#ECEDF7;text-decoration:none}
 @media (max-width:720px){header{grid-template-columns:1fr auto;grid-template-areas:"logo back" "ship ship";padding:10px 16px 14px}.hg-logo img{height:28px}.hg-back{padding:11px 14px}.hg-ship{gap:6px}.hg-tag{font-size:11px;letter-spacing:.24em;padding-left:.24em}.hg-name{font-size:28px}.hg-name::after{margin-top:8px}.hg-help{left:10px;bottom:18px;max-width:calc(100% - 200px);line-height:1.6}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<script type="importmap">{ "imports": { "three": "./assets/three/three.module.js", "three/addons/": "./assets/three/addons/" } }</script>
+<script type="importmap">{ "imports": { "three": "./assets/vendor/three/three.module.js", "three/addons/": "./assets/vendor/three/addons/" } }</script>
 </head>
 <body>
 <header>
-<a class="hg-logo" href="index.html" aria-label="Avaru Racing home"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing"></a>
+<a class="hg-logo" href="index.html" aria-label="Avaru Racing home"><img src="assets/brand/avaru-racing-logo.svg" alt="Avaru Racing"></a>
 <div class="hg-ship"><p class="hg-tag" id="hg-tag"></p><h1 class="hg-name" id="hg-name"></h1></div>
 <a class="hg-back" id="hg-back" href="fleet.html">← Fleet</a>
 </header>
 <script type="module">
-import { mountAll } from './assets/ship-viewer.js?v=4';
+import { mountAll } from './assets/js/ship-viewer.js?v=4';
 // The ships with a hangar: hangar.html?ship=eka
 const SHIPS = {
   eka: { name: 'EKA', tag: 'Atmospheric Sprinter', model: 'assets/ships/models/eka/scene.gltf', light: 'assets/ships/models/eka.glb', lightBytes: 5740784 },

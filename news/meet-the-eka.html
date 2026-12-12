@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14152A">
-<title>Avaru Racing — Smuggler's Gulch I results</title>
-<link rel="icon" href="assets/avaru-emblem.svg" type="image/svg+xml">
+<title>Meet the Eka — Avaru Racing news</title>
+<link rel="icon" href="../assets/brand/avaru-emblem.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tektur:wght@600&amp;family=Michroma&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
@@ -14,7 +14,7 @@ html{scroll-padding-top:96px;scroll-behavior:smooth}
 body{margin:0;background:#14152A}
 a{color:#51FFC9}a:hover{color:#D9B5FF}
 @property --sy{syntax:"<number>";inherits:true;initial-value:0}
-.av-bg{position:relative;isolation:isolate;background-image:url(assets/iso-grid.svg);background-size:55.426px 64px}
+.av-bg{position:relative;isolation:isolate;background-image:url(../assets/bg/iso-grid.svg);background-size:55.426px 64px}
 .av-bg::before,.av-bg::after{content:"";position:absolute;top:0;bottom:0;width:min(16vw,240px);z-index:-1;pointer-events:none;-webkit-mask-repeat:repeat-y;mask-repeat:repeat-y;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.55),#000 50%,rgba(0,0,0,.55));mask-image:linear-gradient(180deg,rgba(0,0,0,.55),#000 50%,rgba(0,0,0,.55));animation:av-drift 30s ease-in-out infinite alternate,av-breathe 16s ease-in-out infinite alternate,av-pulse-glow 10s ease-in-out infinite alternate}
 .av-bg::before{left:0;transform-origin:left center;background:linear-gradient(90deg,rgba(81,255,201,.11),rgba(81,255,201,.04) 45%,rgba(81,255,201,0));-webkit-mask-size:100% 1800px;mask-size:100% 1800px}
 .av-bg::after{right:0;transform-origin:right center;background:linear-gradient(270deg,rgba(188,119,255,.11),rgba(188,119,255,.04) 45%,rgba(188,119,255,0));-webkit-mask-size:100% 2200px;mask-size:100% 2200px;animation-duration:36s,19s,12s;animation-delay:-11s,-6s,-4s}
@@ -89,71 +89,70 @@ a[aria-label="Avaru Racing home"] img{transition:transform .35s cubic-bezier(.2,
 a[aria-label="Avaru Racing home"]:hover img{transform:translateY(-1px) scale(1.04);filter:drop-shadow(-8px 0 14px rgba(81,255,201,.45)) drop-shadow(8px 0 14px rgba(188,119,255,.5))}
 a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
 </style>
-<link rel="stylesheet" href="assets/results.css">
+<link rel="stylesheet" href="../assets/css/news.css">
 </head>
 <body>
 <div class="av-bg" style="background-color: #14152A; color: #ECEDF7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
 
 <header style="max-width: 1280px; margin: 0 auto; padding: 28px calc(40px * var(--k)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
-<a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a>
+<a href="../index.html" aria-label="Avaru Racing home" style="display: flex"><img src="../assets/brand/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a>
 <button type="button" class="av-menu" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span><span></span><span></span></button>
 <nav id="site-nav" aria-label="Main" style="display: flex; flex-wrap: wrap; align-items: center; gap: 32px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase">
-<a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a>
-<a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a>
-<a href="races.html" aria-current="page" style="color: #51FFC9; text-decoration: none">Races &amp; results</a>
-<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a>
-<a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a>
-<a href="join.html" style="color: #14152A; background: #51FFC9; padding: 14px 20px; border-radius: 2px; text-decoration: none">Join the team</a>
+<a href="../fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a>
+<a href="../story.html" style="color: #ECEDF7; text-decoration: none">Our story</a>
+<a href="../races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
+<a href="../news.html" aria-current="page" style="color: #51FFC9; text-decoration: none">News</a>
+<a href="../partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a>
+<a href="../join.html" style="color: #14152A; background: #51FFC9; padding: 14px 20px; border-radius: 2px; text-decoration: none">Join the team</a>
 </nav>
 </header>
 
-<section class="av-photo" style="--img: url(assets/bg/track-201.jpg); --pos: 50% 50%; max-width: 1280px; margin: 0 auto; padding: calc(72px * var(--k)) calc(40px * var(--k)) calc(56px * var(--k)); display: flex; flex-direction: column; gap: 20px">
-<a href="races.html#results" style="align-self: flex-start; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #51FFC9; text-decoration: none">← Races &amp; results</a>
-<h1 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: clamp(30px, 4vw, 56px); line-height: 1.15; text-wrap: balance">Smuggler's Gulch I</h1>
-<dl class="av-ev-meta"><div><dt>Date</dt><dd>March 7–8, 2026</dd></div><div><dt>Class</dt><dd>Light Atmo Smuggler</dd></div><div><dt>Laps</dt><dd>5</dd></div></dl>
+<section class="av-photo" style="--img: url(../assets/ships/eka-reveal.jpg); --pos: 50% 50%; max-width: 1280px; margin: 0 auto; padding: calc(72px * var(--k)) calc(40px * var(--k)) calc(56px * var(--k)); display: flex; flex-direction: column; gap: 20px">
+<a href="../news.html" style="align-self: flex-start; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #51FFC9; text-decoration: none">← News</a>
+<p class="av-news-meta" style="--cat:#51FFC9">Ship Reveal · <time datetime="2026-11-12">November 12, 2026</time></p>
+<h1 style="margin: 0; max-width: 900px; font-family: Michroma, sans-serif; font-weight: 400; font-size: clamp(30px, 4vw, 56px); line-height: 1.15; text-wrap: balance">Meet the Eka</h1>
 </section>
 
-<section id="classification" aria-label="Full results" style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(96px * var(--k))">
-<dl class="av-ev-sum" data-ev-sum></dl>
-<p class="av-ev-pending" data-ev-pending hidden>Official times are still to come. Lap times will appear here once the results are posted.</p>
-<div class="av-ev-wrap"><table class="av-ev">
-<thead data-ev-head></thead>
-<tbody data-ev-rows></tbody>
-</table></div>
-<p class="av-ev-key"><span><img src="assets/avaru-emblem.svg" alt="" width="14" height="16">Avaru pilot</span><span><b class="av-fl-key">Purple</b> fastest lap of the event</span><span><b style="color: #ECEDF7">White</b> pilot's best lap</span></p>
+<section aria-label="Article">
+<div class="av-article">
+<div class="av-carousel" data-carousel aria-label="Photos of the Eka"><div class="av-car-track">
+<img src="../assets/ships/eka-reveal.jpg" width="1740" height="746" alt="The Eka racing low over the water">
+<img src="../assets/ships/eka-studio.jpg" width="1280" height="720" alt="The Eka in the studio">
+<img src="../assets/ships/eka-gate.jpg" width="1280" height="720" alt="The Eka flying through a gate">
+<img src="../assets/ships/eka-canyon.jpg" width="1280" height="720" alt="The Eka in a canyon">
+</div></div>
+<p class="av-lead">Here it is: the Eka, the first ship to come out of Avaru, and the first one we've built entirely on our own.</p>
+<p>The name is Finnish for "first," which felt right. When we started the team, the plan was a big smuggler-class ship. That turned out to be more than a brand-new team with hardly any budget could pull off. Then the Astra Racing League held its first race for a new class, the Atmospheric Sprinter: smaller, faster and a lot cheaper to build. We put the smuggler on the shelf and poured everything into this instead.</p>
+<p>We'll be honest: the Eka isn't the most aerodynamic ship out there, and it isn't trying to be good at everything. What it does well is put in a quick, clean lap, then do it again and again, quietly and without any fuss. For our first ship, that's exactly what we wanted.</p>
+<p><strong>Class:</strong> Atmospheric Sprinter &nbsp;·&nbsp; <strong>Mass:</strong> 15,000 kg</p>
+<h2>Take a closer look</h2>
+<p>There are more photos on its page in the fleet, and if you'd like to fly it yourself, it's up on the Steam Workshop.</p>
+<div class="av-article-links">
+<a href="../fleet.html#eka" style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: #14152A; background: linear-gradient(100deg, #51FFC9, #BC77FF); padding: 18px 28px; border-radius: 2px">In the fleet</a>
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838801818" target="_blank" rel="noopener" style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: #ECEDF7; border: 1px solid #3A3D63; padding: 17px 27px; border-radius: 2px">Steam Workshop ↗</a>
+</div>
+</div>
 </section>
 
-<!--
-  RESULTS DATA.
-  laps: lap times as "m:ss.ss" or "ss.ss" (penalties already included).
-  total: the official total from the timing sheet (shown as given, not added up from the laps).
-  flag: two-letter country code matching assets/flags/<code>.svg. team "Avaru" marks our pilots.
-  status: "DNF" (attempt not finished) or "DNS" (no attempt) puts a pilot at the bottom.
-  pos is optional; without it, pilots are ordered by total.
--->
-<script type="application/json" id="av-results">
-{
-  "laps": 5,
-  "entries": [
-    { "pilot": "Brib",           "laps": ["42.28", "43.31", "42.41", "42.45", "42.54"], "total": "3:34.14" },
-    { "pilot": "UncleAndy",      "flag": "fi", "country": "Finland", "team": "Avaru", "laps": ["43.17", "43.13", "42.43", "44.59", "44.05"], "total": "3:37.54" },
-    { "pilot": "Blunt",          "flag": "us", "country": "United States", "laps": ["43.32", "44", "43.15", "57.09", "45.36"], "total": "3:53.14" },
-    { "pilot": "Carnivore",      "laps": ["47.26", "47.58", "47.1", "47.49", "47.84"], "total": "3:57.29" },
-    { "pilot": "SplashDamage18", "laps": ["42.33", "44.7", "1:04.24", "42.37", "46.47"], "total": "4:00.36" },
-    { "pilot": "Komus",          "laps": ["45.33", "51.08", "1:06.94", "50.62", "46.11"], "total": "4:20.10" },
-    { "pilot": "DokkyWokky",     "laps": ["1:03.45", "1:13.73", "1:14.44", "1:12.37", "1:19.59"], "total": "6:03.59" },
-    { "pilot": "Arcana6",        "laps": ["1:25.40", "1:16.06", "1:19.54", "2:54.43", "1:34.53"], "total": "7:05.36" }
-  ]
-}
-</script>
-<script src="assets/results.js"></script>
+
+<section aria-label="More news" data-hide-if-empty style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(64px * var(--k))">
+<h2 style="margin: 0 0 calc(32px * var(--k)); font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(30px * var(--fs)); line-height: 1.2">More news</h2>
+<div class="av-news-grid" data-news-feed data-limit="3" data-exclude="meet-the-eka"></div>
+</section>
+
+<section id="subscribe" aria-label="Subscribe" style="max-width: 1280px; margin: 0 auto; padding: 0 calc(40px * var(--k)) calc(96px * var(--k))">
+<div class="av-sub">
+<div class="av-sub-text"><p style="font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: #51FFC9">Get the news</p><h2 style="margin: 0; font-family: Michroma, sans-serif; font-weight: 400; font-size: calc(26px * var(--fs)); line-height: 1.3">Straight to your inbox.</h2><p style="font-size: 15px; line-height: 1.6; color: #B8BBD6">New posts by email as soon as they're up. Unsubscribe any time.</p></div>
+<form class="av-subscribe" novalidate><label class="av-sub-hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label><input type="email" name="email" placeholder="you@example.com" aria-label="Email address" autocomplete="email" required><button type="submit">Subscribe</button><p class="av-sub-msg" role="status" aria-live="polite"></p></form>
+</div>
+</section>
 
 <footer style="border-top: 1px solid #262948; background: rgba(12, 13, 29, 0.6)">
 <div style="max-width: 1280px; margin: 0 auto; padding: calc(64px * var(--k)) calc(40px * var(--k)) calc(40px * var(--k)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(48px * var(--k))">
-<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="index.html" aria-label="Avaru Racing home" style="display: flex"><img src="assets/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
-<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
-<a href="news.html" style="color: #ECEDF7; text-decoration: none">News</a><a href="partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
-<nav aria-label="Community" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Community</p><a href="coming-soon.html#discord" title="Coming soon" style="color: #ECEDF7; text-decoration: none">Discord →</a><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838825560" target="_blank" rel="noopener" style="color: #ECEDF7; text-decoration: none">Workshop ↗</a><a href="coming-soon.html#youtube" title="Coming soon" style="color: #ECEDF7; text-decoration: none">YouTube →</a></nav>
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px"><a href="../index.html" aria-label="Avaru Racing home" style="display: flex"><img src="../assets/brand/avaru-racing-logo.svg" alt="Avaru Racing" style="height: 40px; width: auto"></a><p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #8B8FB5">Small team. Fast ships.</p></div>
+<nav aria-label="Site" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Site</p><a href="../fleet.html" style="color: #ECEDF7; text-decoration: none">Fleet</a><a href="../story.html" style="color: #ECEDF7; text-decoration: none">Our story</a><a href="../races.html" style="color: #ECEDF7; text-decoration: none">Races &amp; results</a>
+<a href="../news.html" style="color: #ECEDF7; text-decoration: none">News</a><a href="../partners.html" style="color: #ECEDF7; text-decoration: none">Partners</a><a href="../join.html" style="color: #ECEDF7; text-decoration: none">Join the team</a></nav>
+<nav aria-label="Community" style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 14px; font-size: 15px"><p style="margin: 0 0 4px; font-family: Tektur, Michroma, sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #8B8FB5">Community</p><a href="../coming-soon.html#discord" title="Coming soon" style="color: #ECEDF7; text-decoration: none">Discord →</a><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3838825560" target="_blank" rel="noopener" style="color: #ECEDF7; text-decoration: none">Workshop ↗</a><a href="../coming-soon.html#youtube" title="Coming soon" style="color: #ECEDF7; text-decoration: none">YouTube →</a></nav>
 </div>
 <div style="max-width: 1280px; margin: 0 auto; padding: 24px calc(40px * var(--k)) calc(40px * var(--k)); border-top: 1px solid #262948; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 13px; color: #8B8FB5">
 <span>© 2026 Avaru Racing. A sister company of Avaru Starliners.</span><span>Founded by Enygma &amp; UncleAndy</span>
@@ -207,5 +206,6 @@ a[aria-label="Avaru Racing home"]:active img{transform:scale(.98)}
   window.addEventListener('resize', function () { if (window.innerWidth > 720) set(false); });
 })();
 </script>
+<script src="../assets/js/news.js"></script>
 </body>
 </html>

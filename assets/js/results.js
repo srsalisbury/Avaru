@@ -1,5 +1,7 @@
 // Race results table: reads the JSON in #av-results and fills the event page.
 (function () {
+  // The site root, worked out from this file (assets/js/results.js), so images load from pages in any folder.
+  var ROOT = new URL('../../', document.currentScript.src).href;
   var data = JSON.parse(document.getElementById('av-results').textContent);
   var N = data.laps || 3;
   function parse(t) {
@@ -43,8 +45,8 @@
     var p = r.out ? r.e.status : (r.e.pos || n + 1);
     var pos = '<span class="av-ev-pos' + (p <= 3 ? ' p' + p : '') + '">' + (typeof p === 'number' ? p + (['st', 'nd', 'rd'][p - 1] || 'th') : p) + '</span>';
     var ours = r.e.team === 'Avaru';
-    var flag = r.e.flag ? '<img class="av-ev-flag" src="assets/flags/' + esc(r.e.flag) + '.svg" alt="' + esc(r.e.country || r.e.flag.toUpperCase()) + '" title="' + esc(r.e.country || '') + '" width="20" height="14">' : '';
-    var who = '<span class="av-ev-who">' + esc(r.e.pilot) + flag + (ours ? '<img class="av-ev-emblem" src="assets/avaru-emblem.svg" alt="Avaru Racing" title="Avaru Racing" width="16" height="18">' : '') + '</span>';
+    var flag = r.e.flag ? '<img class="av-ev-flag" src="' + ROOT + 'assets/flags/' + esc(r.e.flag) + '.svg" alt="' + esc(r.e.country || r.e.flag.toUpperCase()) + '" title="' + esc(r.e.country || '') + '" width="20" height="14">' : '';
+    var who = '<span class="av-ev-who">' + esc(r.e.pilot) + flag + (ours ? '<img class="av-ev-emblem" src="' + ROOT + 'assets/brand/avaru-emblem.svg" alt="Avaru Racing" title="Avaru Racing" width="16" height="18">' : '') + '</span>';
     // phones: best lap under the name, and a toggle that opens the full lap list
     var hasLaps = r.laps.some(Boolean);
     if (r.best != null) who += '<span class="av-ev-best">Best lap <b' + (!r.out && r.best === fastest ? ' class="av-fl-key"' : '') + '>' + fmt(r.best) + '</b></span>';

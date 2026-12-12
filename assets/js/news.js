@@ -1,8 +1,11 @@
-// Avaru news. Draws the news feed from assets/news.json and runs the subscribe boxes.
+// Avaru news. Draws the news feed from assets/data/news.json and runs the subscribe boxes.
 //   Feed:      <div class="av-news-grid" data-news-feed data-limit="3" data-exclude="slug"></div>
 //   Subscribe: <form class="av-subscribe"> with an email input; posts to /api/subscribe (functions/api/subscribe.js)
 //   Status:    <p class="av-sub-status" data-subscribe-status hidden></p> shows the result of a confirmation link
 (function () {
+  // The site root, worked out from this file (assets/js/news.js), so links work from pages in any folder.
+  var ROOT = new URL('../../', document.currentScript.src).href;
+  function at(path) { return new URL(path, ROOT).href; }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function day(d) { var p = d.split('-'); return MONTHS[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -12,8 +15,8 @@
     'Video': '#FF5C7A', 'Announcement': '#5AA9FF', 'Community': '#FF7AD9'
   };
   function card(p) {
-    return '<a class="av-news-card" href="' + esc(p.url) + '" style="--cat:' + (CATEGORY_COLORS[p.type] || '#5AA9FF') + '">' +
-      (p.image ? '<div class="av-news-img"><img src="' + esc(p.image) + '" alt="" loading="lazy"></div>' : '') +
+    return '<a class="av-news-card" href="' + esc(at(p.url)) + '" style="--cat:' + (CATEGORY_COLORS[p.type] || '#5AA9FF') + '">' +
+      (p.image ? '<div class="av-news-img"><img src="' + esc(at(p.image)) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="av-news-body"><p class="av-news-meta">' + esc(p.type) + ' · <time datetime="' + esc(p.date) + '">' + day(p.date) + '</time></p>' +
       '<h3>' + esc(p.title) + '</h3><p class="av-news-sum">' + esc(p.summary) + '</p>' +
       '<span class="av-news-go">Read more →</span></div></a>';
@@ -23,14 +26,14 @@
   // A banner that always shows the newest post: <a data-news-latest> with [data-latest-type] and [data-latest-title] inside.
   var latest = document.querySelector('[data-news-latest]');
   if (feeds.length || latest) {
-    fetch('assets/news.json', { cache: 'no-cache' })
+    fetch(at('assets/data/news.json'), { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (posts) {
         posts = posts.filter(function (p) { return !p.draft; })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
         if (latest && posts[0]) {
           var p = posts[0], t = latest.querySelector('[data-latest-type]');
-          latest.href = p.url;
+          latest.href = at(p.url);
           t.textContent = p.type; t.style.color = CATEGORY_COLORS[p.type] || '#5AA9FF';
           latest.querySelector('[data-latest-title]').textContent = p.title;
         }
@@ -43,7 +46,7 @@
         });
       })
       .catch(function () {
-        feeds.forEach(function (el) { el.innerHTML = '<p class="av-news-empty">The news couldn\'t load. <a href="news.html">See all news</a>.</p>'; });
+        feeds.forEach(function (el) { el.innerHTML = '<p class="av-news-empty">The news couldn\'t load. <a href="' + at('news.html') + '">See all news</a>.</p>'; });
       });
   }
 

@@ -2,7 +2,7 @@
 *.classified.html
 assets/classified/
 
-# Full-size source images stay on this computer; the site uses the web versions in assets/bg/ and aeres-hero.jpg.
+# Full-size source images stay on this computer; the site uses the web versions in assets/bg/ and assets/ships/.
 assets/Screenshot_*.png
 assets/aeres_source.jpg
 assets/ships/originals/

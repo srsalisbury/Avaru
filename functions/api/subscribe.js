@@ -59,7 +59,7 @@ function confirmHtml(link, origin) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body style="margin:0;padding:0;background:#D8DBE5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#D8DBE5"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#F4F5F9;border-radius:6px;overflow:hidden">
-<tr><td style="padding:22px 36px;background:#14152A"><img src="${origin}/assets/email/avaru-logo.png" width="150" height="52" alt="Avaru Racing" style="display:block;width:150px;height:52px;border:0"></td></tr>
+<tr><td style="padding:22px 36px;background:#14152A"><img src="${origin}/assets/brand/email-logo.png" width="150" height="52" alt="Avaru Racing" style="display:block;width:150px;height:52px;border:0"></td></tr>
 <tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9;background-image:linear-gradient(90deg,#51FFC9,#BC77FF)">&nbsp;</td></tr>
 <tr><td style="padding:30px 36px 0;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;font-weight:bold;color:#14152A">Confirm your subscription</td></tr>
 <tr><td style="padding:12px 36px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#363A52">Tap the button to start getting Avaru Racing news by email: announcements, teasers and updates from the team.</td></tr>
