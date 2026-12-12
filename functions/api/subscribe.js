@@ -63,7 +63,7 @@ function confirmHtml(link, origin) {
 <tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9;background-image:linear-gradient(90deg,#51FFC9,#BC77FF)">&nbsp;</td></tr>
 <tr><td style="padding:30px 36px 0;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;font-weight:bold;color:#14152A">Confirm your subscription</td></tr>
 <tr><td style="padding:12px 36px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#363A52">Tap the button to start getting Avaru Racing news by email: announcements, teasers and updates from the team.</td></tr>
-<tr><td style="padding:0 36px 28px"><a href="${link}" style="display:inline-block;padding:14px 24px;background:#14152A;color:#51FFC9;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:4px">Confirm subscription</a></td></tr>
+<tr><td style="padding:0 36px 28px"><a href="${link}" style="display:inline-block;padding:14px 24px;background:#14152A;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:4px">Confirm subscription</a></td></tr>
 <tr><td style="padding:18px 36px;background:#14152A;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#8B8FB5">The link works for ${LINK_DAYS} days. If you didn't ask for this, ignore this email and you won't be subscribed.</td></tr>
 </table></td></tr></table></body></html>`;
 }
