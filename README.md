@@ -97,6 +97,9 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
      On a post's own page, set the same colour on its label (`style="--cat:#51FFC9"`).
    - `"draft": true` keeps a post off the feeds.
    - `"notify": false` posts it without emailing anyone.
+3. For several photos (a ship reveal, say), use a slideshow instead of a single `<figure>`: it moves on every
+   5 seconds and has arrows, dots and swiping. Copy the one at the top of `news-zelon-is-here.html`:
+   `<div class="av-carousel" data-carousel aria-label="Photos of ..."><div class="av-car-track">` then the `<img>`s.
 
 ### Subscriptions
 - Someone enters an address in a subscribe box. `/api/subscribe` emails them a confirmation link, which works for 7 days.

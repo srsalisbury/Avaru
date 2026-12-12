@@ -74,4 +74,46 @@
     status.className = 'av-sub-status av-' + TEXT[result][1];
     status.hidden = false;
   }
+
+  // Photo slideshows: <div class="av-carousel" data-carousel aria-label="..."><div class="av-car-track"><img>...</div></div>
+  // Moves on by itself every few seconds (not while hovered, focused or off-screen, nor with reduced motion);
+  // arrow buttons, dots, the keyboard's arrow keys and swiping move it by hand.
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('[data-carousel]').forEach(function (box) {
+    var track = box.querySelector('.av-car-track'), slides = track.children, n = slides.length, at = 0, timer = null, paused = false;
+    if (n < 2) return;
+    box.setAttribute('role', 'region'); box.setAttribute('aria-roledescription', 'slideshow'); box.tabIndex = 0;
+    var prev = document.createElement('button'), next = document.createElement('button'), dots = document.createElement('div');
+    prev.type = next.type = 'button'; prev.className = 'av-car-btn av-car-prev'; next.className = 'av-car-btn av-car-next';
+    prev.setAttribute('aria-label', 'Previous photo'); next.setAttribute('aria-label', 'Next photo');
+    prev.innerHTML = '<span aria-hidden="true">‹</span>'; next.innerHTML = '<span aria-hidden="true">›</span>';
+    dots.className = 'av-car-dots';
+    for (var i = 0; i < n; i++) {
+      var d = document.createElement('button'); d.type = 'button'; d.setAttribute('aria-label', 'Photo ' + (i + 1) + ' of ' + n);
+      d.addEventListener('click', (function (k) { return function () { go(k); restart(); }; })(i)); dots.appendChild(d);
+    }
+    box.appendChild(prev); box.appendChild(next); box.appendChild(dots);
+    function go(k) {
+      at = (k + n) % n;
+      track.style.transform = 'translateX(' + (-100 * at) + '%)';
+      for (var j = 0; j < n; j++) { slides[j].setAttribute('aria-hidden', j === at ? 'false' : 'true'); dots.children[j].setAttribute('aria-current', j === at ? 'true' : 'false'); }
+    }
+    function restart() { clearInterval(timer); timer = null; if (!still && !paused) timer = setInterval(function () { go(at + 1); }, 5000); }
+    function pause(p) { paused = p; restart(); }
+    prev.addEventListener('click', function () { go(at - 1); restart(); });
+    next.addEventListener('click', function () { go(at + 1); restart(); });
+    box.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { go(at - 1); restart(); } if (e.key === 'ArrowRight') { go(at + 1); restart(); } });
+    box.addEventListener('mouseenter', function () { pause(true); });
+    box.addEventListener('mouseleave', function () { pause(box.contains(document.activeElement)); });
+    box.addEventListener('focusin', function () { pause(true); });
+    box.addEventListener('focusout', function (e) { if (!box.contains(e.relatedTarget)) pause(box.matches(':hover')); });
+    document.addEventListener('visibilitychange', function () { pause(document.hidden); });
+    var x0 = null;
+    track.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    track.addEventListener('touchend', function (e) {
+      if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) { go(at + (dx < 0 ? 1 : -1)); restart(); }
+    }, { passive: true });
+    go(0); restart();
+  });
 })();
