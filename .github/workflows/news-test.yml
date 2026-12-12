@@ -1,0 +1,27 @@
+# Sends a TEST copy of a news email when .github/news-test.json changes on the preview branch.
+# Only one address gets it: the TEST_EMAIL_TO repository secret. Subscribers never get anything from this.
+# Pictures and links in the email point at the preview site. Edit news-test.json and push to preview to send again.
+#
+# Needs the RESEND_API_KEY and TEST_EMAIL_TO repository secrets (Settings > Secrets and variables > Actions).
+name: News test email
+
+on:
+  push:
+    branches: [preview]
+    paths: ['.github/news-test.json']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node .github/scripts/news-notify.mjs
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EVENT: preview-test
+          TO: ${{ secrets.TEST_EMAIL_TO }}
+          SITE: https://preview.avaru.pages.dev

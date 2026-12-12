@@ -136,6 +136,9 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
 - To try an email first, run "News notify" by hand on GitHub (Actions, News notify, Run workflow) with the post's
   slug and your own address. Entering `everyone` instead sends it to all subscribers, for a post that wasn't sent.
 - The Action needs the repository secret `RESEND_API_KEY` (Settings, Secrets and variables, Actions).
+- **Test emails from preview:** change `.github/news-test.json` (which post, and `"allCategories": true` for one
+  email per category colour; bump `"sent"` to send the same again) and push to `preview`. The "News test email"
+  Action sends a "[Test]" copy to the `TEST_EMAIL_TO` repository secret only, with pictures from the preview site.
 
 ## Publishing (Cloudflare Pages)
 Cloudflare Pages publishes the GitHub repository on every push:
