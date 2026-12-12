@@ -80,8 +80,8 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
 | `functions/api/subscribe.js` | Sends the "confirm your subscription" email |
 | `functions/api/confirm.js` | Adds a confirmed address to the Resend segment "News subscribers" |
 | `.github/workflows/news-notify.yml`, `.github/scripts/news-notify.mjs` | Emails a new post to subscribers |
-| `.github/news-email.html` | The email layout (light, with the brand as accents) |
-| `assets/email/avaru-logo.png` | The logo in the emails: the gradient logo with navy in place of white (email apps can't show SVG) |
+| `.github/news-email.html` | The email layout: a soft light body with navy header and footer bands, so the mint and violet stand out |
+| `assets/email/avaru-logo.png` | The logo in the emails, a PNG of the gradient logo (email apps can't show SVG) |
 
 ### Adding a post
 1. Copy `news-zelon-is-here.html` to `news-<slug>.html` and change the title, date, text and pictures. In its
