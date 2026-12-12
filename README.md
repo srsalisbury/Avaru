@@ -91,7 +91,10 @@ The home page shows the three newest posts, and `news.html` lists them all. Each
    {"slug": "<slug>", "url": "news-<slug>.html", "date": "2027-01-15", "type": "Teaser",
     "title": "...", "summary": "One or two sentences for the card and the email.", "image": "assets/..."}
    ```
-   - `type` is the small label on the card, such as Announcement, Teaser or Update.
+   - `type` is the category, shown as a coloured label on the card and a coloured badge in the email: Ship Reveal
+     (mint), Teaser (violet), Race Results (gold), Race Preview (lime), Video (coral), Announcement (blue) or Community
+     (pink). The colours are listed in `assets/news.js` and `.github/scripts/news-notify.mjs`; change both together.
+     On a post's own page, set the same colour on its label (`style="--cat:#51FFC9"`).
    - `"draft": true` keeps a post off the feeds.
    - `"notify": false` posts it without emailing anyone.
 

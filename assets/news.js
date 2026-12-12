@@ -6,8 +6,13 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function day(d) { var p = d.split('-'); return MONTHS[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // Each post's "type" and its colour. The emails use the same list (.github/scripts/news-notify.mjs): change both.
+  var CATEGORY_COLORS = {
+    'Ship Reveal': '#51FFC9', 'Teaser': '#BC77FF', 'Race Results': '#F2B544', 'Race Preview': '#A8E25A',
+    'Video': '#FF5C7A', 'Announcement': '#5AA9FF', 'Community': '#FF7AD9'
+  };
   function card(p) {
-    return '<a class="av-news-card" href="' + esc(p.url) + '">' +
+    return '<a class="av-news-card" href="' + esc(p.url) + '" style="--cat:' + (CATEGORY_COLORS[p.type] || '#5AA9FF') + '">' +
       (p.image ? '<div class="av-news-img"><img src="' + esc(p.image) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="av-news-body"><p class="av-news-meta">' + esc(p.type) + ' · <time datetime="' + esc(p.date) + '">' + day(p.date) + '</time></p>' +
       '<h3>' + esc(p.title) + '</h3><p class="av-news-sum">' + esc(p.summary) + '</p>' +

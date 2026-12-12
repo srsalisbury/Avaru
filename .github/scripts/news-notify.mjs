@@ -13,8 +13,8 @@ const WAIT_MINUTES = 20; // how long to wait for a new post to be live before gi
 
 // Each post's "type" and its colour in the email. Not settled yet: keep in step with the site's categories.
 const CATEGORY_COLORS = {
-  'Ship Reveal': '#51FFC9', 'Teaser': '#BC77FF', 'Race Results': '#F2B544', 'Race Preview': '#FF8A3D',
-  'Video': '#FF5C7A', 'Announcement': '#5AA9FF', 'Behind the Build': '#8FA3C0', 'Community': '#FF7AD9'
+  'Ship Reveal': '#51FFC9', 'Teaser': '#BC77FF', 'Race Results': '#F2B544', 'Race Preview': '#A8E25A',
+  'Video': '#FF5C7A', 'Announcement': '#5AA9FF', 'Community': '#FF7AD9'
 };
 const DEFAULT_COLOR = '#5AA9FF';
 // The colour mixed 35% toward the site's navy: an edge that keeps light colours visible on the light email.
