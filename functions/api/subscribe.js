@@ -22,7 +22,8 @@ export async function onRequestPost({ request, env }) {
 
   const expires = Date.now() + LINK_DAYS * 864e5;
   const signature = await sign(env.RESEND_API_KEY, `${email}|${expires}`);
-  const link = `${new URL(request.url).origin}/api/confirm?e=${encodeURIComponent(email)}&x=${expires}&s=${signature}`;
+  const origin = new URL(request.url).origin;
+  const link = `${origin}/api/confirm?e=${encodeURIComponent(email)}&x=${expires}&s=${signature}`;
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -31,7 +32,7 @@ export async function onRequestPost({ request, env }) {
       from: FROM,
       to: [email],
       subject: 'Confirm your Avaru Racing news subscription',
-      html: confirmHtml(link),
+      html: confirmHtml(link, origin),
       text: `Confirm your subscription to Avaru Racing news:\n\n${link}\n\nThe link works for ${LINK_DAYS} days. If you didn't ask for this, ignore this email and you won't be subscribed.`
     })
   });
@@ -53,14 +54,16 @@ async function sign(secret, message) {
   return btoa(String.fromCharCode(...mac)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function confirmHtml(link) {
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#14152A">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#14152A"><tr><td align="center" style="padding:40px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#1B1D38;border:1px solid #262948;border-radius:4px">
-<tr><td style="padding:36px 36px 8px;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#51FFC9">Avaru Racing news</td></tr>
-<tr><td style="padding:0 36px;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;color:#ECEDF7">Confirm your subscription</td></tr>
-<tr><td style="padding:16px 36px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#B8BBD6">Tap the button to start getting Avaru Racing news by email: announcements, teasers and updates from the team.</td></tr>
-<tr><td style="padding:0 36px 32px"><a href="${link}" style="display:inline-block;padding:16px 26px;background:#51FFC9;color:#14152A;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border-radius:2px">Confirm subscription</a></td></tr>
-<tr><td style="padding:0 36px 36px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#8B8FB5">The link works for ${LINK_DAYS} days. If you didn't ask for this, ignore this email and you won't be subscribed.</td></tr>
+// Light, like an ordinary inbox, in the same style as the post emails (.github/news-email.html).
+function confirmHtml(link, origin) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body style="margin:0;padding:0;background:#F3F4F8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F8"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E2E4EE;border-radius:6px;overflow:hidden">
+<tr><td style="height:4px;line-height:4px;font-size:0;background:#51FFC9;background-image:linear-gradient(90deg,#51FFC9,#BC77FF)">&nbsp;</td></tr>
+<tr><td style="padding:24px 36px 8px"><img src="${origin}/assets/email/avaru-logo.png" width="150" height="52" alt="Avaru Racing" style="display:block;width:150px;height:52px;border:0"></td></tr>
+<tr><td style="padding:20px 36px 0;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;font-weight:bold;color:#14152A">Confirm your subscription</td></tr>
+<tr><td style="padding:12px 36px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#3B3E55">Tap the button to start getting Avaru Racing news by email: announcements, teasers and updates from the team.</td></tr>
+<tr><td style="padding:0 36px 32px"><a href="${link}" style="display:inline-block;padding:14px 24px;background:#14152A;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;letter-spacing:1px;text-decoration:none;border-radius:4px;border-bottom:3px solid #51FFC9">Confirm subscription</a></td></tr>
+<tr><td style="padding:0 36px 32px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#7A7E96">The link works for ${LINK_DAYS} days. If you didn't ask for this, ignore this email and you won't be subscribed.</td></tr>
 </table></td></tr></table></body></html>`;
 }
